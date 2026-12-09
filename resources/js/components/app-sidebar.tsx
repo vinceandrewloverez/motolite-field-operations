@@ -1,10 +1,10 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
     LayoutGrid, Users, Warehouse, History, FolderKanban, FileText,
-    ClipboardList, Package, CalendarDays, Truck, QrCode, CloudSun,
+    ClipboardList, Package, Truck, QrCode, CloudSun,
     ClipboardCheck, PackageCheck, Database, MapPin, Settings,
-    Sun, Moon, ShieldCheck, PencilRuler, HardHat, PanelLeftClose,
-    PanelLeftOpen, UserRound, ChevronUp, LogOut,
+    Sun, Moon, ShieldCheck, PencilRuler, HardHat,
+    UserRound, ChevronUp, LogOut, Palette,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
@@ -73,22 +73,40 @@ const roleLabels: Record<UserRole, string> = {
 };
 const roleIcons = { system_admin: ShieldCheck, designer: PencilRuler, project_planner: FolderKanban, foreman: HardHat, worker: Users, warehouseman: Warehouse };
 
+function ThemeToggle({ vertical = false }: { vertical?: boolean }) {
+    const { appearance, updateAppearance } = useAppearance();
+    return (
+        <div role="group" aria-label="Appearance" className={`flex shrink-0 gap-0.5 rounded-full border border-sidebar-border p-0.5 ${vertical ? 'flex-col' : 'items-center'}`}>
+            {(['light', 'dark'] as const).map(mode => {
+                const Icon = mode === 'light' ? Sun : Moon;
+                const active = appearance === mode;
+                return <button key={mode} type="button" title={`${mode === 'light' ? 'Light' : 'Dark'} mode`} aria-label={`${mode} mode`} aria-pressed={active} onClick={() => updateAppearance(mode)} className={`flex size-7 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? 'bg-[#C81020] text-white' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground'}`}><Icon className="size-4" /></button>;
+            })}
+        </div>
+    );
+}
+
 function AccountCard({ name, collapsed }: { name: string; collapsed: boolean }) {
     const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('');
-    const avatar = <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#C81020] text-sm font-semibold text-white">{initials}</span>;
+    const avatar = <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#C81020] text-xs font-semibold text-white">{initials}</span>;
     return (
         <DropdownMenu>
             {collapsed ? (
-                <DropdownMenuTrigger asChild><button type="button" title={name} aria-label={`Manage account: ${name}`} className="rounded-full">{avatar}</button></DropdownMenuTrigger>
+                <DropdownMenuTrigger asChild><button type="button" title="Settings" aria-label={`Settings: ${name}`} className="rounded-full focus-visible:ring-2 focus-visible:ring-ring">{avatar}</button></DropdownMenuTrigger>
             ) : (
-                <div className="rounded-2xl border border-sidebar-border bg-muted/30 p-2">
-                    <div className="flex items-center gap-3 px-1 py-2">{avatar}<div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold">{name}</p><p className="text-xs text-muted-foreground">My account</p></div></div>
+                <div className="rounded-xl border border-sidebar-border bg-muted/30 p-2">
+                    <div className="flex flex-wrap items-center gap-2 px-1 py-1.5">
+                        {avatar}
+                        <div className="min-w-[60px] flex-1"><p title={name} className="truncate text-sm font-semibold">{name}</p><p className="text-xs text-muted-foreground">My account</p></div>
+                        <ThemeToggle />
+                    </div>
                     <div className="my-2 border-t border-sidebar-border" />
-                    <DropdownMenuTrigger asChild><button type="button" className="flex w-full items-center gap-2 rounded-full bg-sidebar-accent px-3 py-2 text-left text-xs font-medium hover:bg-muted"><UserRound className="size-4 shrink-0" /><span className="flex-1">Manage account</span><ChevronUp className="size-4" /></button></DropdownMenuTrigger>
+                    <DropdownMenuTrigger asChild><button type="button" className="flex w-full items-center gap-2 rounded-full bg-sidebar-accent px-3 py-2 text-left text-xs font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"><Settings className="size-4 shrink-0" /><span className="flex-1">Settings</span><ChevronUp className="size-4" /></button></DropdownMenuTrigger>
                 </div>
             )}
             <DropdownMenuContent side={collapsed ? 'right' : 'top'} align="end" sideOffset={8} className="min-w-48">
-                <DropdownMenuItem asChild><Link href="/settings/profile"><UserRound className="size-4" /> Edit profile</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild><Link href="/settings/profile"><UserRound className="size-4" /> Profile</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild><Link href="/settings/security"><ShieldCheck className="size-4" /> Security</Link></DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild><Link href="/logout" method="post" as="button" className="w-full text-red-600 dark:text-red-400"><LogOut className="size-4" /> Log out</Link></DropdownMenuItem>
             </DropdownMenuContent>
@@ -98,8 +116,7 @@ function AccountCard({ name, collapsed }: { name: string; collapsed: boolean }) 
 
 export function AppSidebar() {
     const { props: { auth }, url } = usePage<PageProps>();
-    const { appearance, updateAppearance } = useAppearance();
-    const { state, toggleSidebar, isMobile } = useSidebar();
+    const { state, isMobile } = useSidebar();
     const role = auth.user.role;
     const items = roleNavigation[role] ?? [];
     const dashboardUrl = dashboardRoutes[role] ?? '/dashboard';
@@ -113,26 +130,21 @@ export function AppSidebar() {
         <Sidebar collapsible="icon" variant="sidebar">
             <SidebarContent className="min-h-0 overflow-hidden p-0">
                 <div className="flex min-h-0 flex-1">
-                    <aside className="flex w-16 shrink-0 flex-col items-center border-r border-sidebar-border bg-muted/30 py-4">
-                        <button type="button" onClick={toggleSidebar} aria-label={isMobile ? 'Close navigation' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'} className={railClass()}>{collapsed ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}</button>
-                        <div className="mt-6 flex min-h-0 w-full flex-1 flex-col items-center gap-2 overflow-y-auto">
+                    {collapsed && (
+                    <aside className="flex w-16 shrink-0 flex-col items-center bg-sidebar py-4">
+                        <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-2 overflow-y-auto">
                             {collapsed && items.map(item => {
                                 const Icon = item.icon;
                                 return <Link key={item.title} href={item.href} prefetch title={item.title} aria-label={item.title} className={railClass(isActive(String(item.href)))}>{Icon && <Icon className="size-5" />}</Link>;
                             })}
                         </div>
-                        <div className="mt-3 flex shrink-0 flex-col items-center gap-3">
+                        {collapsed && <div className="mt-3 flex shrink-0 flex-col items-center gap-3">
                             <div className="w-8 border-t border-sidebar-border" />
-                            <Link href="/settings/profile" title="Settings" aria-label="Settings" className={railClass(isActive('/settings'))}><Settings className="size-5" /></Link>
-                            <div className="flex flex-col gap-1 rounded-full border border-sidebar-border p-1">
-                                {(['light', 'dark'] as const).map(mode => {
-                                    const Icon = mode === 'light' ? Sun : Moon;
-                                    return <button key={mode} type="button" title={`${mode} mode`} aria-label={`${mode} mode`} aria-pressed={appearance === mode} onClick={() => updateAppearance(mode)} className={`${railClass(appearance === mode)} !size-8`}><Icon className="size-4" /></button>;
-                                })}
-                            </div>
-                            {collapsed && <AccountCard name={auth.user.name} collapsed /> }
-                        </div>
+                            <ThemeToggle vertical />
+                            <AccountCard name={auth.user.name} collapsed />
+                        </div>}
                     </aside>
+                    )}
                     {!collapsed && <div className="flex min-w-0 flex-1 flex-col bg-sidebar">
                         <div className="px-4 pb-5 pt-6"><Link href={dashboardUrl} prefetch className="block"><AppLogo /></Link></div>
                         <div className="px-3 pb-5">
