@@ -1,4 +1,3 @@
-
 import { cn } from '@/lib/utils';
 
 type LoaderProps = {
@@ -27,7 +26,7 @@ export function Loader({
                 'inline-grid shrink-0 grid-cols-3',
                 'grid-rows-3 gap-[8%]',
                 '-skew-x-[10deg]',
-                'text-[#ce1026] dark:text-red-400',
+                'text-current',
                 sizes[size],
                 className,
             )}
@@ -58,13 +57,7 @@ export function Loader({
 
     if (variant === 'overlay') {
         return (
-            <div
-                className={cn(
-                    'fixed inset-0 z-[9999]',
-                    'flex items-center justify-center',
-                    'bg-background/65 backdrop-blur-[3px]',
-                )}
-            >
+            <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-background/65 text-[#ce1026] backdrop-blur-[3px] dark:text-red-400">
                 {matrix}
             </div>
         );
@@ -72,7 +65,7 @@ export function Loader({
 
     if (variant === 'page') {
         return (
-            <div className="flex min-h-[60vh] flex-1 items-center justify-center">
+            <div className="flex min-h-[60vh] flex-1 items-center justify-center text-[#ce1026] dark:text-red-400">
                 {matrix}
             </div>
         );
