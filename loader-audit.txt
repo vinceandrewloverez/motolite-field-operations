@@ -1,0 +1,26 @@
+resources\js\components\ui\button.tsx:100 <Loader
+resources\js\components\ui\spinner.tsx:10 className={cn("size-4 animate-spin", className)}
+resources\js\components\global-loader.tsx:77 return <Loader variant="overlay" size="xl" />;
+resources\js\components\passkey-verify.tsx:52 {isLoading ? <Spinner /> : <KeyRound className="h-4 w-4" />}
+resources\js\components\two-factor-setup-modal.tsx:92 <Spinner />
+resources\js\components\two-factor-setup-modal.tsx:115 <Spinner />
+resources\js\pages\admin\activity-logs.tsx:204 refreshing ? 'animate-spin' : ''
+resources\js\pages\auth\confirm-password.tsx:88 <Spinner />
+resources\js\pages\auth\forgot-password.tsx:48 <LoaderCircle className="h-4 w-4 animate-spin" />
+resources\js\pages\auth\login.tsx:315 loading={processing}
+resources\js\pages\auth\register.tsx:99 {processing && <Spinner />}
+resources\js\pages\auth\reset-password.tsx:83 {processing && <Spinner />}
+resources\js\pages\auth\verify-email.tsx:25 {processing && <Spinner />}
+resources\js\pages\designer\project-details.tsx:399 <Button type="button" variant="outline" size="sm" disabled={disabled||busy||!rows.length||rows.length>5000} onClick={()=>void revalidate()}><RefreshCw size={14} className={busy?'animate-spin':''}/>{busy?'Validating...':'Revalidate Materials'}</Button>
+resources\js\pages\foreman\weather-logs.tsx:129 <div className="space-y-3 border-t p-4"><label className="block space-y-1 text-xs font-medium">Anything else to report? (Optional)<textarea className="min-h-16 w-full rounded-md border bg-background p-2 text-sm" value={log.notes} onChange={e=>update({notes:e.target.value})} placeholder="Optional site observations"/></label><div className="flex justify-end"><Button type="button" disabled={!complete||saving} aria-busy={saving} aria-label="Save Weather Report" className="min-w-44 bg-[#ce1026] text-white hover:bg-[#b20e21]" onClick={save}>{saving?<Loader size="sm" className="text-white dark:text-white"/>:'Save Weather Report'}</Button></div></div>
+resources\js\pages\warehouseman\requisitions\index.tsx:324 ? 'animate-spin'
+resources\js\pages\warehouseman\requisitions\show.tsx:572 ? 'animate-spin'
+resources\js\pages\warehouseman\allocations.tsx:610 className={loading ? 'animate-spin' : ''}
+resources\js\pages\warehouseman\allocations.tsx:1241 <Loader2
+resources\js\pages\warehouseman\allocations.tsx:1243 className="animate-spin"
+resources\js\pages\warehouseman\inventory.tsx:753 className={loading ? 'animate-spin' : ''}
+resources\js\pages\warehouseman\inventory.tsx:1209 <Loader2 size={14} className="animate-spin"/>
+resources\js\pages\warehouseman\inventory.tsx:1559 <Loader2 size={15} className="animate-spin"/>
+resources\js\pages\warehouseman\materials.tsx:267 className={loading ? 'animate-spin' : ''}
+resources\js\pages\warehouseman\materials.tsx:905 {id && !detail && !errors.details && <div className="flex justify-center py-6"><Loader size="md" /></div>}
+resources\js\pages\warehouseman\materials.tsx:937 {mode === 'view' ? <><Button type="button" variant="outline" onClick={onClose}>Close</Button><Button type="button" variant="outline" disabled={!permissions?.can_edit} onClick={() => changeMode('edit')}><Pencil size={15}/> Edit</Button>{permissions?.can_verify && <Button type="button" onClick={() => changeMode('verify')}>Verify</Button>}{permissions?.can_deactivate && <Button type="button" variant="outline" onClick={() => changeMode('deactivate')}>Deactivate</Button>}{permissions?.can_reactivate && <Button type="button" variant="outline" onClick={() => changeMode('reactivate')}>Reactivate</Button>}<Button type="button" variant="destructive" disabled={!permissions?.can_delete} onClick={() => changeMode('delete')}>Delete</Button></> : <><Button type="button" variant="outline" disabled={busy} onClick={() => mode === 'create' ? onClose() : changeMode('view')}>Cancel</Button><Button type="submit" variant={mode === 'delete' ? 'destructive' : 'default'} disabled={busy || !actionAllowed || ((mode === 'verify' || mode === 'deactivate') && !confirmed) || (mode === 'delete' && deleteCode !== detail?.material.material_code) || (!!id && !detail)}>{busy ? <Loader size="sm" className="text-current dark:text-current"/> : editing ? 'Save Material' : mode === 'delete' ? 'Permanently Delete' : mode === 'deactivate' ? 'Deactivate Material' : mode === 'verify' ? 'Verify Material' : 'Confirm'}</Button></>}

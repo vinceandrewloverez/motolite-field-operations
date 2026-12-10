@@ -1,3 +1,4 @@
+
 import { Form, Head } from '@inertiajs/react';
 import { ShieldCheck, LockKeyhole } from 'lucide-react';
 
@@ -5,7 +6,6 @@ import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
 import { store } from '@/routes/password/confirm';
 
 /* @chisel-passkeys */
@@ -41,7 +41,7 @@ export default function ConfirmPassword() {
                         submit: confirmStore(),
                     }}
                     label="Confirm with passkey"
-                    loadingLabel="Confirming..."
+                    loadingLabel="Confirming identity"
                     separator="Or confirm with password"
                 />
                 {/* @end-chisel-passkeys */}
@@ -71,6 +71,7 @@ export default function ConfirmPassword() {
                                     className="h-11 rounded-xl"
                                     autoFocus
                                     required
+                                    disabled={processing}
                                 />
 
                                 <InputError
@@ -80,19 +81,17 @@ export default function ConfirmPassword() {
 
                             <Button
                                 type="submit"
-                                disabled={processing}
+                                loading={processing}
+                                aria-label={
+                                    processing
+                                        ? 'Confirming password'
+                                        : 'Confirm password'
+                                }
                                 data-test="confirm-password-button"
-                                className="h-11 w-full rounded-full bg-[#C81020] font-semibold text-white transition-colors hover:bg-[#A50D1A]"
+                                className="h-11 w-full rounded-full bg-[#C81020] font-semibold text-white transition-colors hover:bg-[#A50D1A] dark:bg-[#C81020] dark:text-white dark:hover:bg-[#A50D1A]"
                             >
-                                {processing ? (
-                                    <Spinner />
-                                ) : (
-                                    <LockKeyhole className="size-4" />
-                                )}
-
-                                {processing
-                                    ? 'Confirming...'
-                                    : 'Confirm password'}
+                                <LockKeyhole className="size-4" />
+                                Confirm password
                             </Button>
 
                         </div>

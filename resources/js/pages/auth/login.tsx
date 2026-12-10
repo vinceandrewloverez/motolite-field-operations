@@ -4,7 +4,7 @@ import { type FormEvent, type ReactNode } from 'react';
 import { Sun, Moon } from 'lucide-react';
 
 import InputError from '@/components/input-error';
-import PasskeyVerify from '@/components/passkey-verify';
+
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -215,12 +215,6 @@ export default function Login({ status }: Props) {
                                 </div>
                             )}
 
-                            {/* PASSKEY AUTHENTICATION */}
-
-                            <PasskeyVerify
-                                label="Sign in with a passkey"
-                                separator="Or continue with username"
-                            />
 
                             {/* USERNAME AUTHENTICATION */}
 
