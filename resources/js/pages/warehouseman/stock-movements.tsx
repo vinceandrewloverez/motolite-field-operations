@@ -1,3 +1,7 @@
+import { PageContainer } from '@/components/shared/page-container';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatCard } from '@/components/shared/stat-card';
+import { Card } from '@/components/ui/card';
 
 import { Head } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
@@ -414,32 +418,13 @@ export default function WarehousemanStockMovements() {
         <>
             <Head title="Stock Movements" />
 
-            <main className="min-h-full min-w-0 space-y-5 bg-background p-4 text-foreground md:p-6">
+            <PageContainer>
 
                 {/* PAGE HEADER */}
 
-                <header className="flex flex-wrap items-center justify-between gap-3">
-
-                    <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-red-700 dark:text-red-400">
-                            Warehouse Inventory
-                        </p>
-
-                        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-                            Stock Movements
-                        </h1>
-
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            Monitor warehouse inventory transactions
-                            and material movement history.
-                        </p>
-                    </div>
-
-                    <span className="rounded-md border bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground">
+                <PageHeader eyebrow="Warehouse Inventory" title="Stock Movements" description="Monitor warehouse inventory transactions and material movement history." actions={<> <span className="rounded-md border bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground">
                         Transaction History
-                    </span>
-
-                </header>
+                    </span> </>} />
 
                 {/* PREVIEW NOTICE */}
 
@@ -478,34 +463,14 @@ export default function WarehousemanStockMovements() {
                             color: 'text-amber-600 dark:text-amber-400',
                         },
                     ].map(stat => (
-                        <div
-                            key={stat.label}
-                            className="min-w-0 rounded-lg border bg-card p-4"
-                        >
-                            <div className="flex items-center justify-between gap-2">
-
-                                <p className="text-xs text-muted-foreground">
-                                    {stat.label}
-                                </p>
-
-                                <stat.icon
-                                    size={17}
-                                    className={`shrink-0 ${stat.color}`}
-                                />
-
-                            </div>
-
-                            <p className={`mt-2 text-2xl font-semibold tabular-nums ${stat.color}`}>
-                                {formatNumber(stat.value)}
-                            </p>
-                        </div>
-                    ))}
+                        <StatCard key={stat.label} title={stat.label} value={stat.value} icon={stat.icon} />
+))}
 
                 </section>
 
                 {/* MOVEMENT DIRECTORY */}
 
-                <section className="min-w-0 overflow-hidden rounded-lg border bg-card">
+                <Card className="min-w-0 overflow-hidden rounded-lg border bg-card block gap-0 py-0 shadow-none">
 
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
 
@@ -948,7 +913,7 @@ export default function WarehousemanStockMovements() {
 
                     </div>
 
-                </section>
+                </Card>
 
                 {/* TRANSACTION DETAILS MODAL */}
 
@@ -1132,7 +1097,7 @@ export default function WarehousemanStockMovements() {
                     </div>
                 )}
 
-            </main>
+            </PageContainer>
         </>
     );
 }

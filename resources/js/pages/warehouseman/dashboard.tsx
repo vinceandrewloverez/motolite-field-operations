@@ -1,3 +1,7 @@
+import { PageContainer } from '@/components/shared/page-container';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatCard } from '@/components/shared/stat-card';
+import { Card } from '@/components/ui/card';
 import { Head, usePage } from '@inertiajs/react';
 
 import {
@@ -163,23 +167,11 @@ export default function WarehousemanDashboard() {
         <>
             <Head title="Warehouseman Dashboard" />
 
-            <main className="min-h-full min-w-0 space-y-5 bg-background p-4 text-foreground md:p-6">
+            <PageContainer>
 
                 {/* PAGE HEADER */}
 
-                <header>
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-red-700 dark:text-red-400">
-                        Warehouse Inventory
-                    </p>
-
-                    <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-                        Dashboard
-                    </h1>
-
-                    <p className="mt-1 text-sm text-muted-foreground">
-                        Monitor material requests and warehouse operations.
-                    </p>
-                </header>
+                <PageHeader eyebrow="Warehouse Inventory" title="Dashboard" description="Monitor material requests and warehouse operations." />
 
                 {/* KEY STATISTICS */}
 
@@ -204,7 +196,6 @@ export default function WarehousemanDashboard() {
                         value={statistics.with_shortages}
                         description="Insufficient material availability"
                         icon={PackageSearch}
-                        color="text-amber-600 dark:text-amber-400"
                     />
 
                     <StatCard
@@ -212,7 +203,6 @@ export default function WarehousemanDashboard() {
                         value={statistics.ready_for_allocation}
                         description="Confirmed material availability"
                         icon={PackageCheck}
-                        color="text-emerald-600 dark:text-emerald-400"
                     />
 
                 </section>
@@ -223,7 +213,7 @@ export default function WarehousemanDashboard() {
 
                     {/* REQUISITION OVERVIEW */}
 
-                    <section className="rounded-lg border bg-card">
+                    <Card className="rounded-lg border bg-card block gap-0 py-0 shadow-none">
 
                         <div className="border-b p-4">
 
@@ -308,11 +298,11 @@ export default function WarehousemanDashboard() {
 
                         </div>
 
-                    </section>
+                    </Card>
 
                     {/* MATERIAL MASTER OVERVIEW */}
 
-                    <section className="rounded-lg border bg-card">
+                    <Card className="rounded-lg border bg-card block gap-0 py-0 shadow-none">
 
                         <div className="border-b p-4">
 
@@ -366,13 +356,13 @@ export default function WarehousemanDashboard() {
 
                         </div>
 
-                    </section>
+                    </Card>
 
                 </div>
 
                 {/* RECENT REQUISITIONS */}
 
-                <section className="min-w-0 overflow-hidden rounded-lg border bg-card">
+                <Card className="min-w-0 overflow-hidden rounded-lg border bg-card block gap-0 py-0 shadow-none">
 
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
 
@@ -522,9 +512,9 @@ export default function WarehousemanDashboard() {
                         Showing {recent_requisitions.length} recent requisitions
                     </div>
 
-                </section>
+                </Card>
 
-            </main>
+            </PageContainer>
         </>
     );
 }
@@ -533,46 +523,7 @@ export default function WarehousemanDashboard() {
 // STATISTIC CARD
 // ==========================================
 
-function StatCard({
-    title,
-    value,
-    description,
-    icon: Icon,
-    color = 'text-muted-foreground',
-}: {
-    title: string;
-    value: number;
-    description: string;
-    icon: LucideIcon;
-    color?: string;
-}) {
-    return (
-        <div className="rounded-lg border bg-card p-4">
 
-            <div className="flex items-center justify-between gap-2">
-
-                <p className="text-xs font-medium text-muted-foreground">
-                    {title}
-                </p>
-
-                <Icon
-                    size={18}
-                    className={color}
-                />
-
-            </div>
-
-            <p className="mt-3 text-2xl font-semibold tracking-tight tabular-nums">
-                {formatNumber(value)}
-            </p>
-
-            <p className="mt-1 text-[11px] text-muted-foreground">
-                {description}
-            </p>
-
-        </div>
-    );
-}
 
 // ==========================================
 // SUMMARY ROW

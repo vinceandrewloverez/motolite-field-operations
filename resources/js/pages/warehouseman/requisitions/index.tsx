@@ -1,3 +1,7 @@
+import { PageContainer } from '@/components/shared/page-container';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatCard } from '@/components/shared/stat-card';
+import { Card } from '@/components/ui/card';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 
@@ -11,8 +15,7 @@ import {
     ChevronLeft,
     RefreshCw,
     X,
-    type LucideIcon,
-} from 'lucide-react';
+    } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -282,28 +285,11 @@ export default function WarehousemanRequisitions() {
         <>
             <Head title="Material Requisitions" />
 
-            <main className="min-h-full min-w-0 space-y-5 bg-background p-4 text-foreground md:p-6">
+            <PageContainer>
 
                 {/* PAGE HEADER */}
 
-                <header className="flex flex-wrap items-center justify-between gap-3">
-
-                    <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-red-700 dark:text-red-400">
-                            Warehouse Inventory
-                        </p>
-
-                        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-                            Material Requisitions
-                        </h1>
-
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            Review and process material requests
-                            from Field Operations.
-                        </p>
-                    </div>
-
-                    <Button
+                <PageHeader eyebrow="Warehouse Inventory" title="Material Requisitions" description="Review and process material requests from Field Operations." actions={<> <Button
                         variant="outline"
                         size="sm"
                         disabled={loading}
@@ -327,72 +313,45 @@ export default function WarehousemanRequisitions() {
                         />
 
                         Refresh
-                    </Button>
-
-                </header>
+                    </Button> </>} />
 
                 {/* STATISTICS */}
 
                 <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
 
-                    <StatCard
+                    <button type="button" disabled={loading} aria-pressed={filters.status === 'submitted'} onClick={() => toggleStatus('submitted')} className={`rounded-lg text-left ${filters.status === 'submitted' ? 'ring-1 ring-ring' : ''}`}><StatCard
                         title="Incoming Requests"
                         value={statistics.submitted}
                         description="Awaiting warehouse review"
                         icon={ClipboardList}
-                        color="text-blue-600 dark:text-blue-400"
-                        active={
-                            filters.status === 'submitted'
-                        }
-                        disabled={loading}
-                        onClick={() =>
-                            toggleStatus('submitted')
-                        }
-                    />
+                    /></button>
 
-                    <StatCard
+                    <button type="button" disabled={loading} aria-pressed={filters.status === 'under_review'} onClick={() => toggleStatus('under_review')} className={`rounded-lg text-left ${filters.status === 'under_review' ? 'ring-1 ring-ring' : ''}`}><StatCard
                         title="Under Review"
                         value={statistics.under_review}
                         description="Availability checking"
                         icon={Clock}
-                        color="text-indigo-600 dark:text-indigo-400"
-                        active={
-                            filters.status === 'under_review'
-                        }
-                        disabled={loading}
-                        onClick={() =>
-                            toggleStatus('under_review')
-                        }
-                    />
+                    /></button>
 
                     <StatCard
                         title="With Shortages"
                         value={statistics.with_shortages}
                         description="Partial or unavailable stock"
                         icon={PackageSearch}
-                        color="text-amber-600 dark:text-amber-400"
                     />
 
-                    <StatCard
+                    <button type="button" disabled={loading} aria-pressed={filters.status === 'available'} onClick={() => toggleStatus('available')} className={`rounded-lg text-left ${filters.status === 'available' ? 'ring-1 ring-ring' : ''}`}><StatCard
                         title="Ready for Allocation"
                         value={statistics.available}
                         description="Confirmed availability"
                         icon={PackageCheck}
-                        color="text-emerald-600 dark:text-emerald-400"
-                        active={
-                            filters.status === 'available'
-                        }
-                        disabled={loading}
-                        onClick={() =>
-                            toggleStatus('available')
-                        }
-                    />
+                    /></button>
 
                 </section>
 
                 {/* REQUISITION DIRECTORY */}
 
-                <section className="min-w-0 overflow-hidden rounded-lg border bg-card">
+                <Card className="min-w-0 overflow-hidden rounded-lg border bg-card block gap-0 py-0 shadow-none">
 
                     {/* TABLE HEADER */}
 
@@ -880,9 +839,9 @@ export default function WarehousemanRequisitions() {
 
                     </div>
 
-                </section>
+                </Card>
 
-            </main>
+            </PageContainer>
         </>
     );
 }
@@ -891,72 +850,7 @@ export default function WarehousemanRequisitions() {
 // STATISTIC CARD
 // ==========================================
 
-function StatCard({
-    title,
-    value,
-    description,
-    icon: Icon,
-    color = 'text-muted-foreground',
-    active = false,
-    disabled = false,
-    onClick,
-}: {
-    title: string;
-    value: number;
-    description: string;
-    icon: LucideIcon;
-    color?: string;
-    active?: boolean;
-    disabled?: boolean;
-    onClick?: () => void;
-}) {
-    const content = (
-        <>
-            <div className="flex items-center justify-between gap-2">
 
-                <p className="text-xs font-medium text-muted-foreground">
-                    {title}
-                </p>
-
-                <Icon
-                    size={18}
-                    className={color}
-                />
-
-            </div>
-
-            <p className={`mt-3 text-2xl font-semibold tracking-tight tabular-nums ${color}`}>
-                {formatNumber(value)}
-            </p>
-
-            <p className="mt-1 text-[11px] text-muted-foreground">
-                {description}
-            </p>
-        </>
-    );
-
-    if (!onClick) {
-        return (
-            <div className="rounded-lg border bg-card p-4">
-                {content}
-            </div>
-        );
-    }
-
-    return (
-        <button
-            type="button"
-            disabled={disabled}
-            aria-pressed={active}
-            onClick={onClick}
-            className={`rounded-lg border bg-card p-4 text-left transition-colors hover:bg-muted/30 ${
-                active ? 'ring-1 ring-red-700' : ''
-            }`}
-        >
-            {content}
-        </button>
-    );
-}
 
 // ==========================================
 // STATUS BADGE

@@ -1,9 +1,12 @@
+import { PageContainer } from '@/components/shared/page-container';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatCard } from '@/components/shared/stat-card';
+import { Card } from '@/components/ui/card';
 import { Head, router, usePage } from '@inertiajs/react';
 import { useEffect, useState, useRef, type FormEvent } from 'react';
 
 import {
-    Database, ShieldCheck, PackageCheck, ClipboardList, ArrowRight,
-    ScanBarcode, Printer, Download,
+    Database, ShieldCheck, PackageCheck, ClipboardList, ScanBarcode, Printer, Download,
     Search,
     X,
     ChevronLeft,
@@ -225,27 +228,11 @@ export default function WarehousemanMaterials() {
         <>
             <Head title="Material Master" />
 
-            <main className="min-h-full min-w-0 space-y-5 bg-background p-4 text-foreground md:p-6">
+            <PageContainer>
 
                 {/* PAGE HEADER */}
 
-                <header className="flex flex-wrap items-center justify-between gap-3">
-
-                    <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-red-700 dark:text-red-400">
-                            Warehouse Inventory
-                        </p>
-
-                        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-                            Material Master
-                        </h1>
-
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            Manage GEMI and manually registered material records.
-                        </p>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
+                <PageHeader eyebrow="Warehouse Inventory" title="Material Master" description="Manage GEMI and manually registered material records." actions={<> <div className="flex flex-wrap gap-2">
                     <Button variant="outline" disabled={loading} onClick={() => setScanning(true)}><ScanBarcode size={16}/> Scan Material</Button>
                     <Button variant="outline" disabled={loading || !chosen.length} onClick={() => setLabelItems(chosen)}><Printer size={16}/> Print Labels ({chosen.length})</Button>
                     <Button disabled={loading} onClick={() => setCreating(true)}><Plus size={16}/> Add Material</Button>
@@ -270,8 +257,7 @@ export default function WarehousemanMaterials() {
                         Refresh
                     </Button>
 
-                    </div>
-                </header>
+                    </div> </>} />
 
                 {/* MATERIAL DASHBOARD */}
                 <section aria-label="Material status overview" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -280,27 +266,20 @@ export default function WarehousemanMaterials() {
                         { label: 'Active Materials', value: statistics.active, status: 'active', icon: PackageCheck, color: 'text-blue-600 dark:text-blue-400' },
                         { label: 'Inactive Materials', value: statistics.inactive, status: 'inactive', icon: Ban, color: 'text-red-600 dark:text-red-400' },
                         { label: 'Requires Review', value: statistics.requires_review, status: 'review', icon: ClipboardList, color: 'text-amber-600 dark:text-amber-400' },
-                    ].map(({ label, value, status, icon: Icon, color }) => (
+                    ].map(({ label, value, status, icon: Icon }) => (
                         <button key={status} type="button" disabled={loading}
                             aria-pressed={filters.status === status}
                             onClick={() => { setSearch(''); applyFilters({ status: filters.status === status ? 'all' : status, search: '', material_type: '', material_group: '' }); }}
-                            className={`min-w-0 rounded-lg border bg-card p-4 text-left transition hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${filters.status === status ? 'ring-2 ring-ring' : ''}`}>
-                            <div className="flex items-center justify-between gap-2">
-                                <span className="text-xs font-medium text-muted-foreground">{label}</span>
-                                <Icon size={19} className={`shrink-0 ${color}`} />
-                            </div>
-                            <p className="mt-2 text-2xl font-semibold tabular-nums">{formatNumber(value)}</p>
-                            <div className={`mt-3 flex items-center justify-between gap-1 text-xs ${color}`}>
-                                <span>{status === 'review' ? 'Review materials' : 'View materials'}</span><ArrowRight size={14} />
-                            </div>
-                        </button>
+                            className={`min-w-0 rounded-lg text-left ${filters.status === status ? 'ring-1 ring-ring' : ''}`}>
+                            <StatCard title={label} value={value} icon={Icon} description={status === 'review' ? 'Review materials' : 'View materials'} />
+</button>
                     ))}
                 </section>
                 {filters.status === 'review' && <div className="flex items-start gap-3 rounded-lg border bg-card p-4"><AlertCircle size={19} className="shrink-0 text-amber-600 dark:text-amber-400"/><div className="flex-1"><p className="text-sm font-semibold">Materials requiring review</p><p className="mt-1 text-xs text-muted-foreground">Open Review beside a material, check its details against an authorized reference, correct any errors, then verify it.</p></div><Button variant="outline" size="sm" disabled={loading} onClick={clearFilters}>View all</Button></div>}
 
                 {/* MATERIAL DIRECTORY */}
 
-                <section className="min-w-0 overflow-hidden rounded-lg border bg-card">
+                <Card className="min-w-0 overflow-hidden rounded-lg border bg-card block gap-0 py-0 shadow-none">
 
                     {/* TABLE HEADER */}
 
@@ -767,7 +746,7 @@ export default function WarehousemanMaterials() {
 
                     </div>
 
-                </section>
+                </Card>
 
                 {labelItems.length > 0 && <LabelDialog items={labelItems} onClose={() => setLabelItems([])}/>}
                 {scanning && <ScanDialog onClose={() => setScanning(false)} onFound={code => { setScanning(false); setSearch(code); applyFilters({search:code,status:'all',material_type:'',material_group:''}); }}/>}
@@ -778,7 +757,7 @@ export default function WarehousemanMaterials() {
                         onClose={() => { setSelected(null); setCreating(false); }} />
                 )}
 
-            </main>
+            </PageContainer>
         </>
     );
 }

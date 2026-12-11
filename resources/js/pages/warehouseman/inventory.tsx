@@ -1,3 +1,8 @@
+import { PageContainer } from '@/components/shared/page-container';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatCard } from '@/components/shared/stat-card';
+import { Card } from '@/components/ui/card';
+import Loader from '@/components/ui/loader';
 import { Head, router, usePage } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 
@@ -715,27 +720,11 @@ export default function WarehousemanInventory() {
         <>
             <Head title="Inventory" />
 
-            <main className="min-h-full min-w-0 space-y-5 bg-background p-4 text-foreground md:p-6">
+            <PageContainer>
 
                 {/* PAGE HEADER */}
 
-                <header className="flex flex-wrap items-center justify-between gap-3">
-
-                    <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-red-700 dark:text-red-400">
-                            Warehouse Inventory
-                        </p>
-
-                        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-                            Inventory
-                        </h1>
-
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            Monitor warehouse stock balances and availability.
-                        </p>
-                    </div>
-
-                    <div className="flex gap-2">
+                <PageHeader eyebrow="Warehouse Inventory" title="Inventory" description="Monitor warehouse stock balances and availability." actions={<> <div className="flex gap-2">
 
                         <Button
                             variant="outline"
@@ -760,9 +749,7 @@ export default function WarehousemanInventory() {
                             Register Stock
                         </Button>
 
-                    </div>
-
-                </header>
+                    </div> </>} />
 
                 {/* SUCCESS MESSAGE */}
 
@@ -829,27 +816,17 @@ export default function WarehousemanInventory() {
                                             : stat.status,
                                 })
                             }
-                            className={`rounded-lg border bg-card p-4 text-left transition-colors hover:bg-muted/30 ${
-                                filters.status === stat.status
-                                    ? 'ring-1 ring-red-700'
-                                    : ''
-                            }`}
+                            className={`rounded-lg text-left ${filters.status === stat.status ? 'ring-1 ring-ring' : ''}`}
                         >
-                            <p className="text-xs text-muted-foreground">
-                                {stat.label}
-                            </p>
-
-                            <p className={`mt-2 text-2xl font-semibold tabular-nums ${stat.color}`}>
-                                {formatNumber(stat.value)}
-                            </p>
-                        </button>
+<StatCard title={stat.label} value={stat.value} icon={Package} />
+</button>
                     ))}
 
                 </section>
 
                 {/* INVENTORY DIRECTORY */}
 
-                <section className="min-w-0 overflow-hidden rounded-lg border bg-card">
+                <Card className="min-w-0 overflow-hidden rounded-lg border bg-card block gap-0 py-0 shadow-none">
 
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
 
@@ -1096,7 +1073,7 @@ export default function WarehousemanInventory() {
 
                     </div>
 
-                </section>
+                </Card>
 
                 {/* INVENTORY MODAL */}
 
@@ -1603,7 +1580,7 @@ export default function WarehousemanInventory() {
                                             disabled={processing}
                                         >
                                             {processing
-                                                ? 'Saving...'
+                                                ? <Loader size="sm" className="text-current dark:text-current" />
                                                 : modal === 'add'
                                                     ? 'Register Stock'
                                                     : modal === 'edit'
@@ -1625,7 +1602,7 @@ export default function WarehousemanInventory() {
                     </div>
                 )}
 
-            </main>
+            </PageContainer>
         </>
     );
 }

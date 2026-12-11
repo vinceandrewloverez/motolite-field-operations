@@ -1,3 +1,8 @@
+import { PageContainer } from '@/components/shared/page-container';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatCard } from '@/components/shared/stat-card';
+import { Card } from '@/components/ui/card';
+import Loader from '@/components/ui/loader';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
@@ -20,8 +25,7 @@ import {
     RefreshCw,
     X,
     Lock,
-    type LucideIcon,
-} from 'lucide-react';
+    } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -524,7 +528,7 @@ export default function WarehousemanRequisitionShow() {
         <>
             <Head title={requisition.requisition_code} />
 
-            <main id="requisition-top" className="min-h-full min-w-0 space-y-5 bg-background p-4 text-foreground md:p-6">
+            <PageContainer><div id="requisition-top" />
 
                 {/* BACK NAVIGATION */}
 
@@ -537,23 +541,7 @@ export default function WarehousemanRequisitionShow() {
 
                 {/* PAGE HEADER */}
 
-                <header className="flex flex-wrap items-start justify-between gap-3">
-
-                    <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-red-700 dark:text-red-400">
-                            Warehouse Inventory
-                        </p>
-
-                        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-                            {requisition.requisition_code}
-                        </h1>
-
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            Material Requisition Details
-                        </p>
-                    </div>
-
-                    <div className="flex items-center gap-2">
+                <PageHeader eyebrow="Warehouse Inventory" title={requisition.requisition_code} description="Material Requisition Details" actions={<> <div className="flex items-center gap-2">
 
                         <StatusBadge
                             status={requisition.status}
@@ -576,13 +564,11 @@ export default function WarehousemanRequisitionShow() {
                             Refresh
                         </Button>
 
-                    </div>
-
-                </header>
+                    </div> </>} />
 
                 {/* PROJECT INFORMATION */}
 
-                <section className="rounded-lg border bg-card p-4">
+                <Card className="rounded-lg border bg-card p-4 block gap-0 py-0 shadow-none py-4">
 
                     <div className="flex flex-wrap items-start justify-between gap-3">
 
@@ -664,7 +650,7 @@ export default function WarehousemanRequisitionShow() {
 
                     </div>
 
-                </section>
+                </Card>
 
                 {/* REVIEW STATUS */}
 
@@ -718,14 +704,12 @@ export default function WarehousemanRequisitionShow() {
                         title="Sufficient Stock"
                         value={sufficientCount}
                         icon={PackageCheck}
-                        color="text-emerald-600 dark:text-emerald-400"
                     />
 
                     <StatCard
                         title="With Shortages"
                         value={shortageCount}
                         icon={PackageSearch}
-                        color="text-amber-600 dark:text-amber-400"
                     />
 
                     <StatCard
@@ -734,19 +718,18 @@ export default function WarehousemanRequisitionShow() {
                         icon={Package}
                     />
 
-                    <StatCard title="Requires Review" value={reviewCount} icon={AlertCircle} color="text-amber-600"/>
+                    <StatCard title="Requires Review" value={reviewCount} icon={AlertCircle}/>
                     <StatCard
                         title="Fully Allocated"
                         value={allocatedCount}
                         icon={CheckCircle2}
-                        color="text-emerald-600 dark:text-emerald-400"
                     />
 
                 </section>
 
                 {/* MATERIAL AVAILABILITY */}
 
-                <section className="min-w-0 overflow-hidden rounded-lg border bg-card">
+                <Card className="min-w-0 overflow-hidden rounded-lg border bg-card block gap-0 py-0 shadow-none">
 
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
 
@@ -924,7 +907,7 @@ export default function WarehousemanRequisitionShow() {
 
                     </div>
 
-                </section>
+                </Card>
 
                 {/* AVAILABILITY NOTICE */}
 
@@ -970,7 +953,7 @@ export default function WarehousemanRequisitionShow() {
                 {/* ALLOCATION HISTORY */}
 
                 {items.some(item => item.allocations?.length > 0) && (
-                    <section className="overflow-hidden rounded-lg border bg-card">
+                    <Card className="overflow-hidden rounded-lg border bg-card block gap-0 py-0 shadow-none">
 
                         <div className="border-b p-4">
 
@@ -1067,12 +1050,12 @@ export default function WarehousemanRequisitionShow() {
 
                         </div>
 
-                    </section>
+                    </Card>
                 )}
 
                 {/* REMARKS */}
 
-                <section className="space-y-4 rounded-lg border bg-card p-4">
+                <Card className="space-y-4 rounded-lg border bg-card p-4 block gap-0 py-0 shadow-none py-4">
 
                     <div>
                         <h2 className="text-sm font-semibold">
@@ -1095,7 +1078,7 @@ export default function WarehousemanRequisitionShow() {
                         </p>
                     </div>
 
-                </section>
+                </Card>
 
                 {/* WORKFLOW ACTIONS */}
 
@@ -1243,7 +1226,7 @@ export default function WarehousemanRequisitionShow() {
                                     onClick={startReview}
                                 >
                                     {processing
-                                        ? 'Processing...'
+                                        ? <Loader size="sm" className="text-current dark:text-current" />
                                         : 'Confirm Review'}
                                 </Button>
 
@@ -1429,8 +1412,8 @@ export default function WarehousemanRequisitionShow() {
 )}
 
                 {detail && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"><section role="dialog" aria-modal="true" aria-label="Material details" className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-auto rounded-xl border bg-background p-5"><h2 className="text-lg font-semibold">{detail.material_code || 'Missing Code'} — {detail.description}</h2><div className="grid grid-cols-2 gap-4">{[['Validation',formatLabel(detail.validation_status)],['Recorded availability',formatLabel(detail.availability_status)],['Requested',detail.requested_quantity],['Allocated',detail.allocated_quantity],['Remaining',detail.remaining_quantity],['On Hand',detail.inventory?.on_hand_quantity],['Reserved',detail.inventory?.reserved_quantity],['Available',detail.inventory?.available_quantity],['Combined shortage',detail.grouped_shortage],['Location',detail.inventory?.storage_location],['Warehouse remarks',detail.warehouse_remarks]].map(([label,value]) => <Info key={label} label={label ?? ''} value={value}/>)}</div><Button variant="outline" onClick={() => setDetailId(null)}>Close</Button></section></div>}
-                {action && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"><section role="dialog" aria-modal="true" aria-label="Confirm action" className="w-full max-w-md space-y-4 rounded-xl border bg-background p-5"><h2 className="text-lg font-semibold">{action === 'allocate' ? 'Reserve all remaining materials?' : 'Revalidate materials?'}</h2><p className="text-sm text-muted-foreground">{action === 'allocate' ? 'This reserves warehouse stock for the project. It does not physically release stock.' : 'Recheck material specifications against the Material Master. Availability must be confirmed again.'}</p>{Object.entries(errors).map(([k,v]) => <p key={k} className="text-xs text-red-600">{String(v)}</p>)}<div className="flex justify-end gap-2"><Button variant="outline" disabled={processing} onClick={() => setAction(null)}>Cancel</Button><Button disabled={processing} onClick={submitAction}>{processing ? 'Processing...' : 'Confirm'}</Button></div></section></div>}
-            </main>
+                {action && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"><section role="dialog" aria-modal="true" aria-label="Confirm action" className="w-full max-w-md space-y-4 rounded-xl border bg-background p-5"><h2 className="text-lg font-semibold">{action === 'allocate' ? 'Reserve all remaining materials?' : 'Revalidate materials?'}</h2><p className="text-sm text-muted-foreground">{action === 'allocate' ? 'This reserves warehouse stock for the project. It does not physically release stock.' : 'Recheck material specifications against the Material Master. Availability must be confirmed again.'}</p>{Object.entries(errors).map(([k,v]) => <p key={k} className="text-xs text-red-600">{String(v)}</p>)}<div className="flex justify-end gap-2"><Button variant="outline" disabled={processing} onClick={() => setAction(null)}>Cancel</Button><Button disabled={processing} onClick={submitAction}>{processing ? <Loader size="sm" className="text-current dark:text-current" /> : 'Confirm'}</Button></div></section></div>}
+            </PageContainer>
         </>
     );
 }
@@ -1459,40 +1442,7 @@ function Info({
     );
 }
 
-function StatCard({
-    title,
-    value,
-    icon: Icon,
-    color = 'text-muted-foreground',
-}: {
-    title: string;
-    value: number;
-    icon: LucideIcon;
-    color?: string;
-}) {
-    return (
-        <div className="rounded-lg border bg-card p-4">
 
-            <div className="flex items-center justify-between gap-2">
-
-                <p className="text-xs text-muted-foreground">
-                    {title}
-                </p>
-
-                <Icon
-                    size={17}
-                    className={color}
-                />
-
-            </div>
-
-            <p className={`mt-3 text-2xl font-semibold tabular-nums ${color}`}>
-                {value.toLocaleString('en-PH')}
-            </p>
-
-        </div>
-    );
-}
 
 function StatusBadge({
     status,

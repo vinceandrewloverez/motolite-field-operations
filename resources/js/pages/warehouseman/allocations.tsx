@@ -1,3 +1,8 @@
+import { PageContainer } from '@/components/shared/page-container';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatCard } from '@/components/shared/stat-card';
+import { Card } from '@/components/ui/card';
+import Loader from '@/components/ui/loader';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 
@@ -573,28 +578,11 @@ export default function WarehousemanAllocations() {
         <>
             <Head title="Material Allocations" />
 
-            <main className="min-h-full min-w-0 space-y-5 bg-background p-4 text-foreground md:p-6">
+            <PageContainer>
 
                 {/* PAGE HEADER */}
 
-                <header className="flex flex-wrap items-center justify-between gap-3">
-
-                    <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-red-700 dark:text-red-400">
-                            Warehouse Inventory
-                        </p>
-
-                        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-                            Material Allocations
-                        </h1>
-
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            Monitor reserved materials and
-                            manage project stock releases.
-                        </p>
-                    </div>
-
-                    <Button
+                <PageHeader eyebrow="Warehouse Inventory" title="Material Allocations" description="Monitor reserved materials and manage project stock releases." actions={<> <Button
                         variant="outline"
                         size="sm"
                         disabled={loading}
@@ -611,9 +599,7 @@ export default function WarehousemanAllocations() {
                         />
 
                         Refresh
-                    </Button>
-
-                </header>
+                    </Button> </>} />
 
                 {/* SUCCESS MESSAGE */}
 
@@ -682,37 +668,17 @@ export default function WarehousemanAllocations() {
                             onClick={() =>
                                 toggleStatus(stat.status)
                             }
-                            className={`rounded-lg border bg-card p-4 text-left transition-colors hover:bg-muted/30 ${
-                                filters.status === stat.status
-                                    ? 'ring-1 ring-red-700'
-                                    : ''
-                            }`}
+                            className={`rounded-lg text-left ${filters.status === stat.status ? 'ring-1 ring-ring' : ''}`}
                         >
-                            <div className="flex items-center justify-between gap-2">
-
-                                <p className="text-xs text-muted-foreground">
-                                    {stat.title}
-                                </p>
-
-                                <stat.icon
-                                    size={18}
-                                    className={stat.color}
-                                />
-
-                            </div>
-
-                            <p className={`mt-3 text-2xl font-semibold tabular-nums ${stat.color}`}>
-                                {stat.value.toLocaleString('en-PH')}
-                            </p>
-
-                        </button>
+<StatCard title={stat.title} value={stat.value} icon={stat.icon} />
+</button>
                     ))}
 
                 </section>
 
                 {/* ALLOCATION DIRECTORY */}
 
-                <section className="min-w-0 overflow-hidden rounded-lg border bg-card">
+                <Card className="min-w-0 overflow-hidden rounded-lg border bg-card block gap-0 py-0 shadow-none">
 
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
 
@@ -1139,7 +1105,7 @@ export default function WarehousemanAllocations() {
 
                     </div>
 
-                </section>
+                </Card>
 
                 {/* ALLOCATION MODAL */}
 
@@ -1601,7 +1567,7 @@ export default function WarehousemanAllocations() {
                                             }
                                         >
                                             {processing
-                                                ? 'Processing...'
+                                                ? <Loader size="sm" className="text-current dark:text-current" />
                                                 : modal === 'release'
                                                     ? 'Confirm Release'
                                                     : 'Confirm Cancellation'}
@@ -1617,7 +1583,7 @@ export default function WarehousemanAllocations() {
                     </div>
                 )}
 
-            </main>
+            </PageContainer>
         </>
     );
 }
