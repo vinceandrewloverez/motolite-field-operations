@@ -30,6 +30,10 @@ import {
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PageContainer } from '@/components/shared/page-container';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatCard } from '@/components/shared/stat-card';
+import { Card } from '@/components/ui/card';
 
 import ProjectForm, {
     emptyProject,
@@ -248,7 +252,7 @@ export default function PlannerProjects() {
         <>
             <Head title="Projects" />
 
-            <div className="flex min-h-full min-w-0 flex-col gap-5 bg-background p-4 text-foreground md:p-6">
+            <PageContainer>
 
                 {/* SUCCESS NOTIFICATION */}
 
@@ -344,7 +348,7 @@ export default function PlannerProjects() {
                                         {selected.project_code}
                                     </p>
 
-                                    <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#ce1026] dark:text-red-400">
+                                    <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
                                         {selected.project_name}
                                     </h1>
 
@@ -542,27 +546,18 @@ export default function PlannerProjects() {
                     <>
                         {/* PAGE HEADER */}
 
-                        <div className="flex flex-wrap items-center justify-between gap-4">
-
-                            <div>
-                                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#ce1026] dark:text-red-400">Field Operations</p>
-                                <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-                                    Projects
-                                </h1>
-
-                                <p className="mt-1 text-sm text-muted-foreground">
-                                    Manage registered projects
-                                    and monitor their operational
-                                    lifecycle.
-                                </p>
-                            </div>
-
-                            <Button className="bg-[#ce1026] text-white hover:bg-[#b20e21]" onClick={openCreate}>
-                                <Plus size={16} />
-                                New Project
-                            </Button>
-
-                        </div>
+                        <PageHeader
+                            eyebrow="Field Operations"
+                            title="Projects"
+                            description="Manage registered projects and monitor their operational lifecycle."
+                            actions={<Button onClick={openCreate}><Plus size={16} /> New Project</Button>}
+                        />
+                        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                            <StatCard title="Registered Projects" value={projects.length} icon={FolderKanban} description="All registered projects" />
+                            <StatCard title="Ongoing Projects" value={projects.filter(p => p.status === 'ongoing').length} icon={Clock} description="Projects under execution" />
+                            <StatCard title="On Hold" value={projects.filter(p => p.status === 'on_hold').length} icon={AlertTriangle} description="Projects requiring resolution" />
+                            <StatCard title="Completed Projects" value={projects.filter(p => p.status === 'completed').length} icon={CheckCircle2} description="Completed projects" />
+                        </section>
 
                         {/* PROJECT DIRECTORY TABLE */}
 
@@ -585,8 +580,8 @@ export default function PlannerProjects() {
                                 <div className="flex items-center gap-3">
                                     <span className="text-xs text-muted-foreground">{projects.length} project(s)</span>
                                     <div className="flex rounded-md border p-1" role="group" aria-label="Project directory view">
-                                        <Button type="button" size="sm" variant="ghost" className={directoryView === 'list' ? 'bg-[#ce1026] text-white hover:bg-[#b20e21] hover:text-white' : 'text-muted-foreground'} aria-pressed={directoryView === 'list'} onClick={() => setDirectoryView('list')}><List size={16}/> List</Button>
-                                        <Button type="button" size="sm" variant="ghost" className={directoryView === 'card' ? 'bg-[#ce1026] text-white hover:bg-[#b20e21] hover:text-white' : 'text-muted-foreground'} aria-pressed={directoryView === 'card'} onClick={() => setDirectoryView('card')}><LayoutGrid size={16}/> Cards</Button>
+                                        <Button type="button" size="sm" variant="ghost" className={directoryView === 'list' ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : 'text-muted-foreground'} aria-pressed={directoryView === 'list'} onClick={() => setDirectoryView('list')}><List size={16}/> List</Button>
+                                        <Button type="button" size="sm" variant="ghost" className={directoryView === 'card' ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground' : 'text-muted-foreground'} aria-pressed={directoryView === 'card'} onClick={() => setDirectoryView('card')}><LayoutGrid size={16}/> Cards</Button>
                                     </div>
                                 </div>
 
@@ -675,7 +670,7 @@ export default function PlannerProjects() {
                             {directoryView === 'card' && filteredProjects.length > 0 ? (
                                 <div className="grid grid-cols-1 gap-4 bg-muted/20 p-4 sm:grid-cols-2">
                                     {filteredProjects.map(project => (
-                                        <article key={project.id} className="flex min-w-0 flex-col gap-3 rounded-lg border border-t-[3px] border-t-[#ce1026] bg-card p-4 text-card-foreground transition hover:shadow-sm">
+                                        <Card key={project.id} className="min-w-0 gap-3 p-4 transition hover:shadow-md">
                                             <div className="flex items-center justify-between gap-2">
                                                 <p className="text-xs font-medium text-muted-foreground">{project.project_code}</p>
                                                 <div className="flex items-center gap-2">
@@ -684,7 +679,7 @@ export default function PlannerProjects() {
                                                 </div>
                                             </div>
                                             <div className="min-w-0">
-                                                <button type="button" onClick={() => openView(project)} className="break-words text-left text-base font-semibold leading-snug text-[#ce1026] hover:underline dark:text-red-400">{project.project_name}</button>
+                                                <button type="button" onClick={() => openView(project)} className="break-words text-left text-base font-semibold leading-snug text-foreground hover:underline">{project.project_name}</button>
                                                 <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin size={14} className="shrink-0"/>{[project.city, project.province].filter(Boolean).join(', ') || 'Location not specified'}</p>
                                                 <p className="mt-1 text-xs text-muted-foreground">{project.job_type || 'Project'} · {project.cluster || 'Unassigned'}</p>
                                             </div>
@@ -696,9 +691,9 @@ export default function PlannerProjects() {
                                             <div><div className="mb-2 flex justify-between text-xs"><span className="text-muted-foreground">Project progress</span><span className="font-medium tabular-nums">{project.progress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-green-600" style={{width: `${Math.max(0, Math.min(100, project.progress))}%`}}/></div></div>
                                             <div className="mt-auto flex items-center justify-between gap-2 border-t pt-2">
                                                 <span className="min-w-0 break-words text-xs text-muted-foreground">{project.client_name || 'Client not specified'}</span>
-                                                <Button variant="ghost" size="sm" className="shrink-0 text-[#ce1026] hover:bg-red-500/10 hover:text-[#ce1026] dark:text-red-400" onClick={() => openView(project)}>View Project <ArrowRight size={15}/></Button>
+                                                <Button variant="ghost" size="sm" className="shrink-0 text-[#ce1026] hover:bg-red-500/10 hover:text-foreground" onClick={() => openView(project)}>View Project <ArrowRight size={15}/></Button>
                                             </div>
-                                        </article>
+                                        </Card>
                                     ))}
                                 </div>
                             ) : (
@@ -786,7 +781,7 @@ export default function PlannerProjects() {
                                                                 {project.project_code}
                                                             </p>
 
-                                                            <button type="button" className="mt-1 text-left font-medium text-[#ce1026] dark:text-red-400 hover:underline" onClick={e => { e.stopPropagation(); openView(project); }}>{project.project_name}</button>
+                                                            <button type="button" className="mt-1 text-left font-medium text-foreground hover:underline" onClick={e => { e.stopPropagation(); openView(project); }}>{project.project_name}</button>
 
                                                             <p className="mt-1 text-xs text-muted-foreground">
                                                                 {project.job_type}
@@ -910,7 +905,7 @@ export default function PlannerProjects() {
                     </>
                 )}
 
-            </div>
+            </PageContainer>
         </>
     );
 }

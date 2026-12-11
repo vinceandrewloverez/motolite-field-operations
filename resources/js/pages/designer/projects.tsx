@@ -1,20 +1,14 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import {
-    Search,
-    ChevronRight,
-    CheckCircle2,
-    Clock,
-    FolderKanban,
-    X,
-} from 'lucide-react';
-
+import { ChevronRight, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-
-// ==========================================
-// TYPES
-// ==========================================
+import { Badge } from '@/components/ui/badge';
+import { PageContainer } from '@/components/shared/page-container';
+import { PageHeader } from '@/components/shared/page-header';
+import { SectionCard } from '@/components/shared/section-card';
+import { TableToolbar } from '@/components/shared/table-toolbar';
+import { DataTable, type DataTableColumn } from '@/components/shared/data-table';
+import { StatusBadge, type StatusTone } from '@/components/shared/status-badge';
 
 type ProjectDocument = {
     id: number;
@@ -49,599 +43,111 @@ type PageProps = {
     options: {
         statuses: Record<string, string>;
         system_types: Record<string, string>;
-        stages: {
-            value: string;
-            label: string;
-            roles: string[];
-        }[];
+        stages: { value: string; label: string; roles: string[] }[];
     };
 };
 
-// ==========================================
-// DOCUMENT STATUS HELPERS
-// ==========================================
-
 function isActive(document: ProjectDocument) {
-    return (
-        document.is_active !== false &&
-        !document.archived_at &&
-        !document.superseded_at
-    );
+    return document.is_active !== false && !document.archived_at && !document.superseded_at;
 }
 
 function hasBom(project: Project) {
-    return (project.documents ?? []).some((document) => {
-        if (
-            document.document_type !== 'bom' ||
-            !isActive(document)
-        ) {
-            return false;
-        }
-
-        const itemCount =
-            document.bom_items_count ??
-            document.bom_items?.length;
-
-        return itemCount !== undefined && itemCount > 0;
+    return (project.documents ?? []).some(document => {
+        if (document.document_type !== 'bom' || !isActive(document)) return false;
+        const count = document.bom_items_count ?? document.bom_items?.length;
+        return count !== undefined && count > 0;
     });
 }
 
 function hasPlans(project: Project) {
-    return (project.documents ?? []).some(
-        (document) =>
-            document.document_type === 'plans_drawings' &&
-            isActive(document)
-    );
+    return (project.documents ?? []).some(document => document.document_type === 'plans_drawings' && isActive(document));
 }
 
 function formatLabel(value?: string | null) {
-    if (!value) return '—';
-
-    return value
-        .replaceAll('_', ' ')
-        .replace(/\b\w/g, (letter) => letter.toUpperCase());
+    return value ? value.replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase()) : '—';
 }
 
-// ==========================================
-// PROJECTS PAGE
-// ==========================================
+const statusTones: Record<string, StatusTone> = {
+    planned: 'neutral', mobilizing: 'info', ongoing: 'info', on_hold: 'warning', completed: 'success',
+};
+const filterClass = 'h-9 max-w-full rounded-md border border-input bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50';
+const documentationOptions = [
+    ['all', 'All Documentation'], ['pending', 'Incomplete Documentation'], ['bom', 'Pending BOM'],
+    ['plans', 'Pending Plans & Drawings'], ['complete', 'Documentation Complete'],
+];
+
+function DocumentStatus({ uploaded }: { uploaded: boolean }) {
+    return <StatusBadge status={uploaded ? 'uploaded' : 'pending'} tone={uploaded ? 'success' : 'warning'} />;
+}
 
 export default function DesignerProjects() {
-    const { projects = [], options } =
-        usePage<PageProps>().props;
-
-    const { url } = usePage();
-
-    const initialFilter =
-        new URLSearchParams(url.split('?')[1] ?? '')
-            .get('filter') ?? 'all';
-
+    const { props: { projects = [], options }, url } = usePage<PageProps>();
+    const initialFilter = new URLSearchParams(url.split('?')[1] ?? '').get('filter') ?? 'all';
     const [search, setSearch] = useState('');
-
-    const [classification, setClassification] =
-        useState('all');
-
+    const [classification, setClassification] = useState('all');
     const [status, setStatus] = useState('all');
+    const [documentation, setDocumentation] = useState(documentationOptions.some(([value]) => value === initialFilter) ? initialFilter : 'all');
 
-    const [documentation, setDocumentation] =
-        useState(
-            ['all', 'pending', 'bom', 'plans', 'complete']
-                .includes(initialFilter)
-                ? initialFilter
-                : 'all'
-        );
-
-    // ==========================================
-    // FILTER PROJECTS
-    // ==========================================
-
-    const filteredProjects = projects.filter((project) => {
+    const filteredProjects = projects.filter(project => {
         const query = search.trim().toLowerCase();
-
-        const matchesSearch = [
-            project.project_code,
-            project.project_name,
-            project.client_name,
-            project.client_branch,
-            project.city,
-            project.province,
-            project.cluster,
-        ].some((value) =>
-            String(value ?? '')
-                .toLowerCase()
-                .includes(query)
-        );
-
-        const matchesClassification =
-            classification === 'all' ||
-            project.classification?.toLowerCase() ===
-                classification;
-
-        const matchesStatus =
-            status === 'all' ||
-            project.status === status;
-
-        const bomUploaded = hasBom(project);
-        const plansUploaded = hasPlans(project);
-
-        const matchesDocumentation =
-            documentation === 'all' ||
-            (documentation === 'pending' &&
-                (!bomUploaded || !plansUploaded)) ||
-            (documentation === 'bom' && !bomUploaded) ||
-            (documentation === 'plans' && !plansUploaded) ||
-            (documentation === 'complete' &&
-                bomUploaded &&
-                plansUploaded);
-
-        return (
-            matchesSearch &&
-            matchesClassification &&
-            matchesStatus &&
-            matchesDocumentation
-        );
+        const matchesSearch = [project.project_code, project.project_name, project.client_name, project.client_branch, project.city, project.province, project.cluster].some(value => String(value ?? '').toLowerCase().includes(query));
+        const bom = hasBom(project);
+        const plans = hasPlans(project);
+        return matchesSearch &&
+            (classification === 'all' || project.classification?.toLowerCase() === classification) &&
+            (status === 'all' || project.status === status) &&
+            (documentation === 'all' || (documentation === 'pending' && (!bom || !plans)) || (documentation === 'bom' && !bom) || (documentation === 'plans' && !plans) || (documentation === 'complete' && bom && plans));
     });
-
-    const hasFilters =
-        search !== '' ||
-        classification !== 'all' ||
-        status !== 'all' ||
-        documentation !== 'all';
-
+    const hasFilters = search !== '' || classification !== 'all' || status !== 'all' || documentation !== 'all';
     function clearFilters() {
-        setSearch('');
-        setClassification('all');
-        setStatus('all');
-        setDocumentation('all');
+        setSearch(''); setClassification('all'); setStatus('all'); setDocumentation('all');
     }
-
-    function stageLabel(stage: string) {
-        return (
-            options?.stages?.find(
-                (item) => item.value === stage
-            )?.label ?? formatLabel(stage)
-        );
-    }
-
+    const projectUrl = (project: Project) => `/designer/projects/${project.id}`;
+    const columns: DataTableColumn<Project>[] = [
+        { key: 'project', header: 'Project', className: 'min-w-[240px]', cell: project => (
+            <div className="space-y-1">
+                <p className="font-mono text-[11px] text-muted-foreground">{project.project_code}</p>
+                <Link href={projectUrl(project)} className="block text-sm font-medium hover:underline">{project.project_name}</Link>
+                <p className="text-xs text-muted-foreground">{formatLabel(project.classification)}</p>
+            </div>
+        ) },
+        { key: 'client', header: 'Client & Site', className: 'min-w-[150px]', cell: project => (
+            <div className="space-y-1"><p className="font-medium">{project.client_name || '—'}</p><p className="text-muted-foreground">{[project.city, project.province].filter(Boolean).join(', ') || '—'}</p></div>
+        ) },
+        { key: 'stage', header: 'Current Stage', className: 'min-w-[140px]', cell: project => options?.stages?.find(item => item.value === project.current_stage)?.label ?? formatLabel(project.current_stage) },
+        { key: 'status', header: 'Status', cell: project => <StatusBadge status={project.status ?? ''} label={options?.statuses?.[project.status] ?? formatLabel(project.status)} tone={statusTones[project.status]} /> },
+        { key: 'bom', header: 'BOM', cell: project => <DocumentStatus uploaded={hasBom(project)} /> },
+        { key: 'plans', header: 'Plans & Drawings', cell: project => <DocumentStatus uploaded={hasPlans(project)} /> },
+        { key: 'actions', header: 'Actions', headerClassName: 'text-right', className: 'text-right', cell: project => (
+            <Button variant="ghost" size="icon" asChild><Link href={projectUrl(project)} title="Open Project" aria-label={`Open ${project.project_name}`}><ChevronRight /></Link></Button>
+        ) },
+    ];
     return (
         <>
             <Head title="Projects" />
-
-            <main className="min-h-full min-w-0 space-y-5 bg-background p-4 text-foreground md:p-6">
-
-                {/* PAGE HEADER */}
-
-                <header>
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-red-700 dark:text-red-400">
-                        Survey & Design
-                    </p>
-
-                    <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-                        Projects
-                    </h1>
-
-                    <p className="mt-1 text-sm text-muted-foreground">
-                        Browse registered projects and access
-                        design documentation.
-                    </p>
-                </header>
-
-                {/* PROJECT DIRECTORY */}
-
-                <section className="min-w-0 overflow-hidden rounded-lg border bg-card">
-
-                    {/* TABLE HEADER */}
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
-                        <div>
-                            <h2 className="flex items-center gap-2 text-sm font-semibold">
-                                <FolderKanban
-                                    size={17}
-                                    className="text-muted-foreground"
-                                />
-
-                                Registered Projects
-                            </h2>
-
-                            <p className="mt-1 text-xs text-muted-foreground">
-                                Select a project to manage its
-                                design documents.
-                            </p>
-                        </div>
-
-                        <span className="rounded-md bg-muted px-2.5 py-1 text-xs font-medium">
-                            {projects.length}{' '}
-                            {projects.length === 1
-                                ? 'project'
-                                : 'projects'}
-                        </span>
+            <PageContainer>
+                <PageHeader eyebrow="Survey & Design" title="Projects" description="Browse registered projects and access design documentation." />
+                <SectionCard title="Registered Projects" description="Select a project to manage its design documents." actions={<Badge variant="secondary">{projects.length} {projects.length === 1 ? 'project' : 'projects'}</Badge>} noPadding>
+                    <TableToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Search project, client, or site..." filters={
+                        <>
+                            <select aria-label="Classification" value={classification} onChange={event => setClassification(event.target.value)} className={filterClass}>
+                                <option value="all">All Classifications</option><option value="internal">Internal</option><option value="external">External</option>
+                            </select>
+                            <select aria-label="Documentation status" value={documentation} onChange={event => setDocumentation(event.target.value)} className={filterClass}>
+                                {documentationOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                            </select>
+                            <select aria-label="Project status" value={status} onChange={event => setStatus(event.target.value)} className={filterClass}>
+                                <option value="all">All Statuses</option>{Object.entries(options?.statuses ?? {}).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                            </select>
+                            {hasFilters && <Button type="button" variant="ghost" size="sm" onClick={clearFilters}><X /> Clear</Button>}
+                        </>
+                    } />
+                    <DataTable columns={columns} data={filteredProjects} rowKey={project => project.id} onRowClick={project => router.visit(projectUrl(project))} emptyMessage={projects.length ? 'No matching projects' : 'No registered projects'} emptyDescription={projects.length ? 'Try adjusting your search or filters.' : 'Projects registered by the Project Planner will appear here.'} emptyAction={hasFilters ? <Button type="button" variant="outline" size="sm" onClick={clearFilters}>Clear Filters</Button> : undefined} />
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
+                        <span>Showing {filteredProjects.length} of {projects.length} projects</span><span>Read-only project information</span>
                     </div>
-
-                    {/* SEARCH AND FILTERS */}
-
-                    <div className="flex flex-wrap items-center gap-2 border-b p-4">
-
-                        <div className="relative min-w-[220px] flex-1">
-                            <Search
-                                size={16}
-                                className="absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-                            />
-
-                            <Input
-                                aria-label="Search projects"
-                                placeholder="Search project, client, or site..."
-                                className="pl-9"
-                                value={search}
-                                onChange={(event) =>
-                                    setSearch(event.target.value)
-                                }
-                            />
-                        </div>
-
-                        {/* CLASSIFICATION FILTER */}
-
-                        <select
-                            aria-label="Classification"
-                            value={classification}
-                            onChange={(event) =>
-                                setClassification(
-                                    event.target.value
-                                )
-                            }
-                            className="h-9 rounded-md border border-input bg-background px-3 text-xs"
-                        >
-                            <option value="all">
-                                All Classifications
-                            </option>
-
-                            <option value="internal">
-                                Internal
-                            </option>
-
-                            <option value="external">
-                                External
-                            </option>
-                        </select>
-
-                        {/* DOCUMENTATION FILTER */}
-
-                        <select
-                            aria-label="Documentation status"
-                            value={documentation}
-                            onChange={(event) =>
-                                setDocumentation(
-                                    event.target.value
-                                )
-                            }
-                            className="h-9 rounded-md border border-input bg-background px-3 text-xs"
-                        >
-                            <option value="all">
-                                All Documentation
-                            </option>
-
-                            <option value="pending">
-                                Incomplete Documentation
-                            </option>
-
-                            <option value="bom">
-                                Pending BOM
-                            </option>
-
-                            <option value="plans">
-                                Pending Plans & Drawings
-                            </option>
-
-                            <option value="complete">
-                                Documentation Complete
-                            </option>
-                        </select>
-
-                        {/* PROJECT STATUS FILTER */}
-
-                        <select
-                            aria-label="Project status"
-                            value={status}
-                            onChange={(event) =>
-                                setStatus(event.target.value)
-                            }
-                            className="h-9 rounded-md border border-input bg-background px-3 text-xs"
-                        >
-                            <option value="all">
-                                All Statuses
-                            </option>
-
-                            {Object.entries(
-                                options?.statuses ?? {}
-                            ).map(([value, label]) => (
-                                <option
-                                    key={value}
-                                    value={value}
-                                >
-                                    {label}
-                                </option>
-                            ))}
-                        </select>
-
-                        {hasFilters && (
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={clearFilters}
-                            >
-                                <X size={14} />
-                                Clear
-                            </Button>
-                        )}
-                    </div>
-
-                    {/* PROJECTS TABLE */}
-
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm">
-
-                            <thead className="border-b bg-muted/50 text-xs text-muted-foreground">
-                                <tr>
-                                    {[
-                                        'Project',
-                                        'Client & Site',
-                                        'Current Stage',
-                                        'Status',
-                                        'BOM',
-                                        'Plans & Drawings',
-                                        'Actions',
-                                    ].map((heading) => (
-                                        <th
-                                            key={heading}
-                                            className="whitespace-nowrap px-4 py-3 font-medium"
-                                        >
-                                            {heading}
-                                        </th>
-                                    ))}
-                                </tr>
-                            </thead>
-
-                            <tbody className="divide-y">
-
-                                {filteredProjects.length === 0 ? (
-                                    <tr>
-                                        <td
-                                            colSpan={7}
-                                            className="px-4 py-16 text-center"
-                                        >
-                                            <FolderKanban
-                                                size={36}
-                                                className="mx-auto mb-3 text-muted-foreground/50"
-                                            />
-
-                                            <p className="text-sm font-medium">
-                                                {projects.length
-                                                    ? 'No matching projects'
-                                                    : 'No registered projects'}
-                                            </p>
-
-                                            <p className="mt-1 text-xs text-muted-foreground">
-                                                {projects.length
-                                                    ? 'Try adjusting your search or filters.'
-                                                    : 'Projects registered by the Project Planner will appear here.'}
-                                            </p>
-
-                                            {hasFilters && (
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="mt-4"
-                                                    onClick={clearFilters}
-                                                >
-                                                    Clear Filters
-                                                </Button>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    filteredProjects.map((project) => (
-                                        <tr
-                                            key={project.id}
-                                            className="cursor-pointer transition-colors hover:bg-muted/50"
-                                            onClick={() =>
-                                                router.visit(
-                                                    `/designer/projects/${project.id}`
-                                                )
-                                            }
-                                        >
-
-                                            {/* PROJECT */}
-
-                                            <td className="min-w-[240px] px-4 py-4">
-                                                <p className="font-mono text-[11px] text-muted-foreground">
-                                                    {project.project_code}
-                                                </p>
-
-                                                <Link
-                                                    href={`/designer/projects/${project.id}`}
-                                                    onClick={(event) =>
-                                                        event.stopPropagation()
-                                                    }
-                                                    className="mt-1 block text-sm font-medium hover:underline"
-                                                >
-                                                    {project.project_name}
-                                                </Link>
-
-                                                <p className="mt-1 text-xs text-muted-foreground">
-                                                    {formatLabel(
-                                                        project.classification
-                                                    )}
-                                                </p>
-                                            </td>
-
-                                            {/* CLIENT AND SITE */}
-
-                                            <td className="min-w-[150px] px-4 py-4">
-                                                <p className="text-xs font-medium">
-                                                    {project.client_name || '—'}
-                                                </p>
-
-                                                <p className="mt-1 text-xs text-muted-foreground">
-                                                    {[
-                                                        project.city,
-                                                        project.province,
-                                                    ]
-                                                        .filter(Boolean)
-                                                        .join(', ') || '—'}
-                                                </p>
-                                            </td>
-
-                                            {/* CURRENT STAGE */}
-
-                                            <td className="min-w-[140px] px-4 py-4">
-                                                <span className="text-xs">
-                                                    {stageLabel(
-                                                        project.current_stage
-                                                    )}
-                                                </span>
-                                            </td>
-
-                                            {/* PROJECT STATUS */}
-
-                                            <td className="whitespace-nowrap px-4 py-4">
-                                                <ProjectStatus
-                                                    status={project.status}
-                                                    label={
-                                                        options?.statuses?.[
-                                                            project.status
-                                                        ] ??
-                                                        formatLabel(
-                                                            project.status
-                                                        )
-                                                    }
-                                                />
-                                            </td>
-
-                                            {/* BOM STATUS */}
-
-                                            <td className="px-4 py-4">
-                                                <DocumentStatus
-                                                    uploaded={hasBom(project)}
-                                                />
-                                            </td>
-
-                                            {/* PLANS STATUS */}
-
-                                            <td className="px-4 py-4">
-                                                <DocumentStatus
-                                                    uploaded={hasPlans(project)}
-                                                />
-                                            </td>
-
-                                            {/* NAVIGATION */}
-
-                                            <td className="px-4 py-4">
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    asChild
-                                                >
-                                                    <Link
-                                                        href={`/designer/projects/${project.id}`}
-                                                        title="Open Project"
-                                                        aria-label={`Open ${project.project_name}`}
-                                                        onClick={(event) =>
-                                                            event.stopPropagation()
-                                                        }
-                                                    >
-                                                        <ChevronRight size={17} />
-                                                    </Link>
-                                                </Button>
-                                            </td>
-                                        </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    {/* TABLE FOOTER */}
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 text-xs text-muted-foreground">
-                        <span>
-                            Showing {filteredProjects.length} of{' '}
-                            {projects.length} projects
-                        </span>
-
-                        <span>
-                            Read-only project information
-                        </span>
-                    </div>
-                </section>
-            </main>
+                </SectionCard>
+            </PageContainer>
         </>
-    );
-}
-
-// ==========================================
-// DOCUMENT STATUS COMPONENT
-// ==========================================
-
-function DocumentStatus({
-    uploaded,
-}: {
-    uploaded: boolean;
-}) {
-    return (
-        <span
-            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-1 text-[11px] font-medium ${
-                uploaded
-                    ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                    : 'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400'
-            }`}
-        >
-            {uploaded ? (
-                <CheckCircle2 size={12} />
-            ) : (
-                <Clock size={12} />
-            )}
-
-            {uploaded ? 'Uploaded' : 'Pending'}
-        </span>
-    );
-}
-
-// ==========================================
-// PROJECT STATUS COMPONENT
-// ==========================================
-
-function ProjectStatus({
-    status,
-    label,
-}: {
-    status: string;
-    label: string;
-}) {
-    const colors: Record<string, string> = {
-        planned:
-            'border-zinc-500/20 bg-zinc-500/10 text-muted-foreground',
-
-        mobilizing:
-            'border-blue-500/20 bg-blue-500/10 text-blue-700 dark:text-blue-400',
-
-        ongoing:
-            'border-blue-500/20 bg-blue-500/10 text-blue-700 dark:text-blue-400',
-
-        on_hold:
-            'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400',
-
-        completed:
-            'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-    };
-
-    return (
-        <span
-            className={`inline-flex whitespace-nowrap rounded-md border px-2 py-1 text-[11px] font-medium ${
-                colors[status] ??
-                'border-border bg-muted text-muted-foreground'
-            }`}
-        >
-            {label}
-        </span>
     );
 }

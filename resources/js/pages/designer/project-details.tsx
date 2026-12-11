@@ -3,6 +3,12 @@ import { ArrowLeft, Lock, FileSpreadsheet, DraftingCompass, Upload, CheckCircle2
 import { useRef, useState, useEffect, type FormEvent, type Dispatch, type SetStateAction } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PageContainer } from '@/components/shared/page-container';
+import { PageHeader } from '@/components/shared/page-header';
+import { SectionCard } from '@/components/shared/section-card';
+import { StatCard } from '@/components/shared/stat-card';
+import { StatusBadge } from '@/components/shared/status-badge';
+import { DataTable, type DataTableColumn } from '@/components/shared/data-table';
 
 type BomItem = { id: number; material_code: string | null; description: string; quantity: string | number; unit: string; source_row: number; is_manual_pr: boolean; is_verified: boolean };
 type Document = { id: number; document_type: string; title: string; original_name: string; file_size: number; remarks: string | null; created_at: string; is_active: boolean; revision: number; archived_at?: string | null; superseded_at?: string | null; mime_type?: string | null; bom_items?: BomItem[] };
@@ -28,17 +34,14 @@ export default function DesignerProjectDetails() {
     }
     return <>
         <Head title={project.project_name} />
-        <main className="flex min-w-0 flex-col gap-5 bg-background p-4 text-foreground md:p-6">
+        <PageContainer>
             <div><Button variant="ghost" size="sm" asChild><Link href="/designer/projects"><ArrowLeft size={16}/> Back to Projects</Link></Button></div>
             <header className="space-y-3 border-b pb-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0"><p className="text-xs font-medium text-muted-foreground">{project.project_code}</p><h1 className="mt-1 text-2xl font-semibold tracking-tight">{project.project_name}</h1><p className="mt-1 text-sm text-muted-foreground">{display('classification')} · {display('client_segment')}</p></div>
-                    <span className="rounded-md bg-muted px-3 py-1 text-xs font-medium">{options.statuses[project.status] ?? project.status}</span>
-                </div>
+                <PageHeader eyebrow={project.project_code} title={project.project_name} description={`${display('classification')} · ${display('client_segment')}`} actions={<StatusBadge status={project.status} label={options.statuses[project.status] ?? project.status} tone={project.status === 'mobilizing' ? 'info' : undefined}/>}/>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
-                    <CheckCircle2 size={14} className="text-green-600"/><span>Registration</span><ChevronRight size={13}/><span className="font-medium text-foreground">{stage}</span><span className="ml-auto">Progress: {project.progress}% · {documents.length} documents</span>
+                    <CheckCircle2 size={14} className="text-green-700 dark:text-green-400"/><span>Registration</span><ChevronRight size={13}/><span className="font-medium text-foreground">{stage}</span><span className="ml-auto">Progress: {project.progress}% · {documents.length} documents</span>
                 </div>
-                {project.hold_reason && <p className="text-xs text-amber-600">{project.hold_reason}</p>}
+                {project.hold_reason && <p className="text-xs text-amber-700 dark:text-amber-400">{project.hold_reason}</p>}
             </header>
             <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 <section className="min-w-0 space-y-3">
@@ -46,18 +49,29 @@ export default function DesignerProjectDetails() {
                     <BomUpload key={project.id} projectId={project.id} documents={documents.filter(d => d.document_type === 'bom' && isActive(d))}/>
                     <UploadSection projectId={project.id} kind="plans_drawings" documents={documents.filter(d => d.document_type === 'plans_drawings' && isActive(d))}/>
                 </section>
-                <aside className="min-w-0 rounded-lg border bg-card p-4">
-                    <div className="mb-3 flex items-center justify-between"><h2 className="text-base font-semibold">Project Details</h2><Lock size={15} className="text-muted-foreground"/></div>
+                <SectionCard title="Project Details" actions={<Lock size={15} className="text-muted-foreground"/>}>
                     {groups.map((group,i) => <details key={group.title} open={i===0 || undefined} className="border-t py-3"><summary className="cursor-pointer text-sm font-medium">{group.title}</summary><dl className="mt-3 space-y-2">{group.fields.map(([label,key]) => <div key={key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-2 text-xs"><dt className="text-muted-foreground">{label}</dt><dd className="whitespace-pre-wrap break-words font-medium">{display(key)}</dd></div>)}</dl></details>)}
                     <p className="border-t pt-3 text-xs text-muted-foreground">Managed by Project Planner · {project.creator?.name ?? '—'}</p>
-                </aside>
+                </SectionCard>
             </div>
-            <section className="overflow-hidden rounded-lg border bg-card">
-                <div className="flex items-center justify-between border-b p-4"><h2 className="text-base font-semibold">Document History</h2><span className="text-xs text-muted-foreground">{documents.length} files</span></div>
-                <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-muted/50 text-xs text-muted-foreground"><tr>{['Filename','Type','Size','Uploaded','Revision','Status','Remarks','Action'].map(h=><th key={h} className="px-4 py-3 font-medium">{h}</th>)}</tr></thead><tbody className="divide-y">{documents.length===0 ? <tr><td colSpan={8} className="p-8 text-center text-sm text-muted-foreground"><FileText className="mx-auto mb-2" size={24}/>No documents uploaded yet.</td></tr> : [...documents].sort((a,b)=>b.id-a.id).map(d=><tr key={d.id}><td className="break-all px-4 py-3 font-medium">{d.title || d.original_name}</td><td className="whitespace-nowrap px-4 py-3">{d.document_type==='bom'?'BOM':d.document_type==='plans_drawings'?'Plans & Drawings':d.document_type==='proposal'?'Proposal':d.document_type}</td><td className="whitespace-nowrap px-4 py-3">{(d.file_size/1024).toFixed(1)} KB</td><td className="whitespace-nowrap px-4 py-3">{d.created_at?.slice(0,10) ?? '—'}</td><td className="px-4 py-3">{d.revision ?? 1}</td><td className="px-4 py-3">{documentStatus(d)}</td><td className="break-words px-4 py-3">{d.remarks || '—'}</td><td className="whitespace-nowrap px-4 py-3"><Button variant="outline" size="sm" asChild><a href={`/designer/projects/${project.id}/documents/${d.id}/download`} aria-label={`Download ${d.original_name}`}><Download size={14}/> Download</a></Button></td></tr>)}</tbody></table></div>
-            </section>
-        </main>
+            <SectionCard title="Document History" actions={<span className="text-xs text-muted-foreground">{documents.length} files</span>} noPadding>
+                <DataTable columns={historyColumns(project.id)} data={[...documents].sort((a,b)=>b.id-a.id)} rowKey={d=>d.id} emptyMessage="No documents uploaded yet" />
+            </SectionCard>
+        </PageContainer>
     </>;
+}
+
+function historyColumns(projectId: number): DataTableColumn<Document>[] {
+    return [
+        { key:'filename', header:'Filename', className:'break-all font-medium', cell:d=>d.title || d.original_name },
+        { key:'type', header:'Type', className:'whitespace-nowrap', cell:d=>d.document_type==='bom'?'BOM':d.document_type==='plans_drawings'?'Plans & Drawings':d.document_type==='proposal'?'Proposal':d.document_type },
+        { key:'size', header:'Size', className:'whitespace-nowrap', cell:d=>`${(d.file_size/1024).toFixed(1)} KB` },
+        { key:'uploaded', header:'Uploaded', className:'whitespace-nowrap', cell:d=>d.created_at?.slice(0,10) ?? '—' },
+        { key:'revision', header:'Revision', cell:d=>d.revision ?? 1 },
+        { key:'status', header:'Status', cell:d=><StatusBadge status={documentStatus(d)}/> },
+        { key:'remarks', header:'Remarks', className:'break-words', cell:d=>d.remarks || '—' },
+        { key:'action', header:'Action', cell:d=><Button variant="outline" size="sm" asChild><a href={`/designer/projects/${projectId}/documents/${d.id}/download`} aria-label={`Download ${d.original_name}`}><Download size={14}/> Download</a></Button> },
+    ];
 }
 
 function UploadSection({projectId,kind,documents}:{projectId:number;kind:Kind;documents:Document[]}) {
@@ -74,8 +88,8 @@ function UploadSection({projectId,kind,documents}:{projectId:number;kind:Kind;do
         if (!form.data.file || form.processing) return;
         form.post(`/designer/projects/${projectId}/documents${replacement ? `/${replacement.id}/replace` : ''}`, {forceFormData:true,preserveScroll:true,onSuccess:()=>{setAdding(false);setReplacement(null);form.reset();if(fileInput.current) fileInput.current.value='';}});
     }
-    return <section className="space-y-3 rounded-lg border bg-card p-4">
-        <div className="flex items-start gap-3"><Icon size={22} className="mt-1 shrink-0 text-muted-foreground"/><div className="flex-1"><h3 className="font-semibold">{title}</h3><p className="text-xs text-muted-foreground">{bom?'Required before material requisition':'Technical project documentation'}</p></div><span className={`rounded-md px-2 py-1 text-xs font-medium ${documents.length?'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300':'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'}`}>{documents.length?'Uploaded':'Pending'}</span></div>
+    return <SectionCard className="overflow-visible" contentClassName="space-y-3">
+        <div className="flex items-start gap-3"><Icon size={22} className="mt-1 shrink-0 text-muted-foreground"/><div className="flex-1"><h3 className="font-semibold">{title}</h3><p className="text-xs text-muted-foreground">{bom?'Required before material requisition':'Technical project documentation'}</p></div><StatusBadge status={documents.length?'uploaded':'pending'} tone={documents.length?'success':'warning'}/></div>
         {documents.length > 0 && <>
             <div className="space-y-2">{documents.map(d => <div key={d.id} className="flex flex-wrap items-center gap-2 rounded-md border p-3"><FileText size={18} className="text-muted-foreground"/><div className="min-w-0 flex-1"><p className="break-all text-sm font-medium">{d.title || d.original_name}</p><p className="text-xs text-muted-foreground">{(d.file_size/1024).toFixed(1)} KB · {d.created_at?.slice(0,10)}</p></div><DocumentActions projectId={projectId} file={d} disabled={showUpload || form.processing} onReplace={()=>{form.reset();form.clearErrors();setReplacement(d);setAdding(true);}}/></div>)}</div>
             {!showUpload && <Button type="button" variant="outline" size="sm" onClick={()=>{setReplacement(null);setAdding(true);}}><Plus size={16}/> Add File</Button>}
@@ -83,18 +97,18 @@ function UploadSection({projectId,kind,documents}:{projectId:number;kind:Kind;do
         {showUpload && <form onSubmit={submit} className="space-y-3">
             {replacement && <p className="text-sm font-medium">Replacing: {replacement.original_name}</p>}
             <div className="rounded-md border border-dashed p-3" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(form.processing)return;const file=e.dataTransfer.files[0];if(file){form.clearErrors('file');form.setData('file',file);if(fileInput.current)fileInput.current.value='';}}}><CloudUpload size={22} className="mx-auto mb-2 text-muted-foreground"/><label htmlFor={`${kind}-file`} className="mb-2 block text-center text-sm font-medium">Choose file or drop here</label><Input id={`${kind}-file`} ref={fileInput} type="file" accept={bom?'.xlsx,.xls,.csv':'.pdf,.dwg,.dxf,.png,.jpg,.jpeg'} disabled={form.processing} onChange={e=>{form.clearErrors('file');form.setData('file',e.target.files?.[0]??null);}}/><p className="mt-2 text-xs text-muted-foreground">{bom?'XLSX, XLS, CSV':'PDF, DWG, DXF, PNG, JPG'} · Max 10 MB per file</p>{form.data.file && <p className="mt-2 break-all text-xs font-medium">Selected: {form.data.file.name}</p>}</div>
-            {form.errors.file && <p role="alert" className="text-xs text-red-600">{form.errors.file}</p>}{Object.entries(form.errors).filter(([k])=>k==='document').map(([k,v])=><p key={k} role="alert" className="text-xs text-red-600">{String(v)}</p>)}
-            {form.errors.document_type && <p role="alert" className="text-xs text-red-600">{form.errors.document_type}</p>}
+            {form.errors.file && <p role="alert" className="text-xs text-red-700 dark:text-red-400">{form.errors.file}</p>}{Object.entries(form.errors).filter(([k])=>k==='document').map(([k,v])=><p key={k} role="alert" className="text-xs text-red-700 dark:text-red-400">{String(v)}</p>)}
+            {form.errors.document_type && <p role="alert" className="text-xs text-red-700 dark:text-red-400">{form.errors.document_type}</p>}
             <label htmlFor={`${kind}-remarks`} className="block text-sm font-medium">Remarks (Optional)</label>
             <textarea id={`${kind}-remarks`} rows={1} maxLength={2000} value={form.data.remarks} onChange={e=>form.setData('remarks',e.target.value)} disabled={form.processing} className="w-full rounded-md border border-input bg-background p-2 text-sm" placeholder="Enter remarks..."/>
-            {form.errors.remarks && <p role="alert" className="text-xs text-red-600">{form.errors.remarks}</p>}
+            {form.errors.remarks && <p role="alert" className="text-xs text-red-700 dark:text-red-400">{form.errors.remarks}</p>}
             {form.progress && <progress className="w-full" max={100} value={form.progress.percentage ?? 0}/>}
-            <div className="flex justify-end gap-2">{documents.length>0 && <Button type="button" variant="outline" size="sm" disabled={form.processing} onClick={()=>{form.reset();form.clearErrors();setAdding(false);setReplacement(null);}}>Cancel</Button>}<Button type="submit" size="sm" disabled={!form.data.file||form.processing}><Upload size={16}/>{form.processing?'Uploading...':replacement?'Confirm Replacement':bom?'Upload BOM':'Upload Plans & Drawings'}</Button></div>
+            <div className="flex justify-end gap-2">{documents.length>0 && <Button type="button" variant="outline" size="sm" disabled={form.processing} onClick={()=>{form.reset();form.clearErrors();setAdding(false);setReplacement(null);}}>Cancel</Button>}<Button type="submit" size="sm" loading={form.processing} disabled={!form.data.file||form.processing}><Upload size={16}/>{form.processing?'Uploading...':replacement?'Confirm Replacement':bom?'Upload BOM':'Upload Plans & Drawings'}</Button></div>
         </form>}
-        {form.recentlySuccessful && <p role="status" className="flex items-center gap-2 text-sm text-green-600"><CheckCircle2 size={16}/> Document uploaded successfully.</p>}
+        {form.recentlySuccessful && <p role="status" className="flex items-center gap-2 text-sm text-green-700 dark:text-green-400"><CheckCircle2 size={16}/> Document uploaded successfully.</p>}
         
 
-    </section>;
+    </SectionCard>;
 }
 
 
@@ -121,7 +135,7 @@ function BomMaterials({ document, projectId, onReplace, disabled }: { document: 
                         <thead className="sticky top-0 bg-muted"><tr>{['E-CODE','Description','QTY','UNIT'].map(label => <th key={label} className="px-3 py-2 font-medium">{label}</th>)}</tr></thead>
                         <tbody className="divide-y">
                             {filtered.map(item => <tr key={item.id}>
-                                <td className="whitespace-nowrap px-3 py-2"><span className={item.is_manual_pr || !item.material_code ? 'text-amber-600' : ''}>{item.material_code || 'Missing E-CODE'}</span>{item.is_manual_pr && <p className="text-amber-600">Manual procurement</p>}</td>
+                                <td className="whitespace-nowrap px-3 py-2"><span className={item.is_manual_pr || !item.material_code ? 'text-amber-700 dark:text-amber-400' : ''}>{item.material_code || 'Missing E-CODE'}</span>{item.is_manual_pr && <p className="text-amber-700 dark:text-amber-400">Manual procurement</p>}</td>
                                 <td className="min-w-[180px] px-3 py-2">{item.description}</td>
                                 <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{String(item.quantity).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')}</td>
                                 <td className="px-3 py-2">{item.unit}</td>
@@ -201,8 +215,8 @@ function BomUpload({projectId, documents}: {projectId:number; documents:Document
         form.transform(data=>({...data,file,items:JSON.stringify(rows.map(({material_code,description,quantity,unit,source_row})=>({material_code:material_code.trim()||null,description:description.trim(),quantity:quantity.trim(),unit:unit.trim(),source_row})))}));
         form.post(`/designer/projects/${projectId}/documents${replacement ? `/${replacement.id}/replace` : ''}`,{forceFormData:true,preserveScroll:true,onSuccess:()=>{setAdding(false);setReplacement(null);setReview(false);setRows([]);setFile(null);setSearch('');form.reset();}});
     }
-    return <section className="space-y-3 rounded-lg border bg-card p-4">
-        <div className="flex items-center gap-3"><FileSpreadsheet size={22}/><div className="flex-1"><h3 className="font-semibold">Bill of Materials</h3><p className="text-xs text-muted-foreground">Review extracted materials before uploading.</p></div><span className="rounded bg-muted px-2 py-1 text-xs">{documents.some(d=>d.bom_items?.length)?'BOM Available':'Awaiting BOM'}</span></div>
+    return <SectionCard className="overflow-visible" contentClassName="space-y-3">
+        <div className="flex items-center gap-3"><FileSpreadsheet size={22}/><div className="flex-1"><h3 className="font-semibold">Bill of Materials</h3><p className="text-xs text-muted-foreground">Review extracted materials before uploading.</p></div><StatusBadge status={documents.some(d=>d.bom_items?.length)?'BOM Available':'Awaiting BOM'} tone={documents.some(d=>d.bom_items?.length)?'success':'warning'}/></div>
         {documents.map(d=><BomMaterials key={d.id} document={d} projectId={projectId} disabled={showUpload || busy || review || form.processing} onReplace={()=>{setError('');setReplacement(d);setAdding(true);}}/>)}
         {documents.length>0 && !showUpload && <Button type="button" variant="outline" size="sm" onClick={()=>{setError('');setReplacement(null);setAdding(true);}}><Plus size={16}/> Add BOM</Button>}
         {showUpload && <div className="space-y-2">{replacement && <p className="text-sm font-medium">Replacing: {replacement.original_name}</p>}<div className="rounded-md border border-dashed p-3" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(e.dataTransfer.files[0])void preview(e.dataTransfer.files[0]);}}>
@@ -210,21 +224,21 @@ function BomUpload({projectId, documents}: {projectId:number; documents:Document
             <Input id="bom-review-file" ref={input} type="file" accept=".xlsx,.xls,.csv" disabled={busy||review||form.processing} onChange={e=>{if(e.target.files?.[0])void preview(e.target.files[0]);}}/><p className="mt-2 text-xs text-muted-foreground">XLSX, XLS, CSV · Max 10 MB</p>
         </div>
         {documents.length>0 && <Button type="button" variant="outline" size="sm" disabled={busy||review||form.processing} onClick={discard}>Cancel</Button>}</div>}
-        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-        {form.recentlySuccessful && <p role="status" className="text-sm text-green-600">BOM confirmed and uploaded successfully.</p>}
+        {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
+        {form.recentlySuccessful && <p role="status" className="text-sm text-green-700 dark:text-green-400">BOM confirmed and uploaded successfully.</p>}
         <dialog ref={dialog} onCancel={e=>{e.preventDefault();discard();}} className="fixed inset-0 m-auto max-h-[90vh] w-[96vw] max-w-6xl overflow-auto rounded-xl border bg-background p-0 text-foreground shadow-xl backdrop:bg-black/50">
             <form onSubmit={confirm} className="space-y-4 p-4 md:p-6">
                 <header><h2 className="text-xl font-semibold">Review BOM Materials</h2><p className="break-all text-sm text-muted-foreground">{file?.name} · {rows.length} items</p><p className="mt-1 text-xs text-muted-foreground">{replacement ? `Replacing ${replacement.original_name}. The previous revision is retained.` : 'Nothing is permanently saved until you confirm.'}</p></header>
-                <ValidationControls projectId={projectId} rows={rows} setRows={setRows} disabled={form.processing}/>{invalidCount > 0 && <p className="text-xs text-amber-600">{invalidCount} rows contain invalid required fields.</p>}
+                <ValidationControls projectId={projectId} rows={rows} setRows={setRows} disabled={form.processing}/>{invalidCount > 0 && <p className="text-xs text-amber-700 dark:text-amber-400">{invalidCount} rows contain invalid required fields.</p>}
                 <div className="flex gap-2"><Input placeholder="Search materials..." value={search} onChange={e=>setSearch(e.target.value)}/><Button type="button" variant="outline" disabled={form.processing||rows.length>=5000} onClick={()=>{setSearch('');setRows(old=>[...old,{key:nextKey.current++,material_code:'',description:'',quantity:'1',unit:'',source_row:0}]);}}>Add Item</Button></div>
                 <div className="max-h-[48vh] overflow-auto rounded-md border"><table className="w-full min-w-[720px] text-left text-xs"><thead className="sticky top-0 bg-muted"><tr>{['Row','E-CODE','Description','QTY','UNIT','Validation','Action'].map(h=><th key={h} className="p-2">{h}</th>)}</tr></thead><tbody className="divide-y">{visible.map(r=><tr key={r.key} className={invalid(r)?'bg-amber-500/10':''}><td className="p-2">{r.source_row||'New'}</td>{(['material_code','description','quantity','unit'] as const).map(field=><td key={field} className={`p-1 ${field==='description'?'w-[45%]':field==='quantity'||field==='unit'?'w-24':'w-40'}`}><Input aria-label={`${field} row ${r.source_row||r.key}`} value={r[field]} disabled={form.processing} onChange={e=>update(r.key,field,e.target.value)} className="h-8 text-xs"/></td>)}<td className="p-2"><ValidationCell row={r} disabled={form.processing} onChange={patch=>setRows(old=>old.map(x=>x.key===r.key?{...x,...patch,validation_status:undefined,code_verified:false,is_verified:false,requires_review:undefined,description_mismatch:false,unit_mismatch:false,master_description:null,master_unit:null,warnings:[]}:x))}/></td><td className="p-1"><Button type="button" variant="ghost" size="sm" disabled={form.processing} onClick={()=>setRows(old=>old.filter(x=>x.key!==r.key))}>Remove</Button></td></tr>)}</tbody></table></div>
                 <p className="text-xs text-muted-foreground">Highlighted rows require correction. Missing E-CODEs and Manual PR are allowed; GEMI validation is repeated on save.</p>
                 <label htmlFor="review-remarks" className="text-sm font-medium">Remarks (Optional)</label><textarea id="review-remarks" className="w-full rounded-md border bg-background p-2 text-sm" rows={2} maxLength={2000} value={form.data.remarks} disabled={form.processing} onChange={e=>form.setData('remarks',e.target.value)}/>
-                {Object.entries(form.errors).map(([key,value])=><p key={key} role="alert" className="text-xs text-red-600">{key}: {String(value)}</p>)}
-                <footer className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={form.processing} onClick={discard}>Cancel</Button><Button type="submit" disabled={form.processing||!rows.length||invalidCount>0||rows.length>5000}>{form.processing?'Uploading...':replacement?'Confirm Replacement':'Confirm & Upload BOM'}</Button></footer>
+                {Object.entries(form.errors).map(([key,value])=><p key={key} role="alert" className="text-xs text-red-700 dark:text-red-400">{key}: {String(value)}</p>)}
+                <footer className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={form.processing} onClick={discard}>Cancel</Button><Button type="submit" loading={form.processing} disabled={form.processing||!rows.length||invalidCount>0||rows.length>5000}>{form.processing?'Uploading...':replacement?'Confirm Replacement':'Confirm & Upload BOM'}</Button></footer>
             </form>
         </dialog>
-    </section>;
+    </SectionCard>;
 }
 
 
@@ -327,7 +341,7 @@ function DocumentActions({projectId,file,disabled,onReplace,onPreview}: {project
                 <button type="button" className={itemClass} disabled={disabled} onClick={()=>launch('details')}><Pencil size={14}/> Edit Details</button>
                 <button type="button" className={itemClass} disabled={disabled} onClick={()=>{if(menu.current)menu.current.open=false;onReplace();}}><RefreshCw size={14}/> Replace File</button>
                 <a className={itemClass} href={`${url}/download`} onClick={()=>{if(menu.current)menu.current.open=false;}}><Download size={14}/> Download Original</a>
-                <button type="button" className={`${itemClass} text-red-600`} disabled={disabled} onClick={()=>launch('archive')}><Archive size={14}/> Remove Document</button>
+                <button type="button" className={`${itemClass} text-red-700 dark:text-red-400`} disabled={disabled} onClick={()=>launch('archive')}><Archive size={14}/> Remove Document</button>
             </div>
         </details>
         {!bom && <FilePreview projectId={projectId} file={file} open={previewOpen} onClose={()=>setPreviewOpen(false)}/>}
@@ -343,8 +357,8 @@ function DocumentActions({projectId,file,disabled,onReplace,onPreview}: {project
                 </>}
                 {(mode==='details'||mode==='materials') && <label className="block text-sm">Remarks<textarea className="mt-1 w-full rounded border bg-background p-2" maxLength={2000} value={form.data.remarks} disabled={form.processing} onChange={e=>form.setData('remarks',e.target.value)}/></label>}
                 {mode==='archive' && <><p className="text-sm">Remove this document from active use? Its original file and records will remain in Document History.</p><label className="block text-sm">Reason (optional)<textarea className="mt-1 w-full rounded border bg-background p-2" maxLength={2000} value={form.data.archive_reason} disabled={form.processing} onChange={e=>form.setData('archive_reason',e.target.value)}/></label></>}
-                {Object.entries(form.errors).map(([field,error])=><p key={field} role="alert" className="text-xs text-red-600">{field}: {String(error)}</p>)}
-                <footer className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={form.processing} onClick={()=>setMode(null)}>Cancel</Button><Button type="submit" variant={mode==='archive'?'destructive':'default'} disabled={form.processing||(mode==='materials'&&(invalid||!rows.length||rows.length>5000))||(mode==='details'&&!form.data.title.trim())}>{form.processing?'Saving...':mode==='archive'?'Remove Document':mode==='materials'?'Save New Revision':'Save Changes'}</Button></footer>
+                {Object.entries(form.errors).map(([field,error])=><p key={field} role="alert" className="text-xs text-red-700 dark:text-red-400">{field}: {String(error)}</p>)}
+                <footer className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={form.processing} onClick={()=>setMode(null)}>Cancel</Button><Button type="submit" loading={form.processing} variant={mode==='archive'?'destructive':'default'} disabled={form.processing||(mode==='materials'&&(invalid||!rows.length||rows.length>5000))||(mode==='details'&&!form.data.title.trim())}>{form.processing?'Saving...':mode==='archive'?'Remove Document':mode==='materials'?'Save New Revision':'Save Changes'}</Button></footer>
             </form>
         </dialog>
     </>;
@@ -355,8 +369,8 @@ function ValidationCell({row,disabled,onChange}:{row:ReviewRow;disabled:boolean;
     const status = row.validation_status ?? 'not_checked';
     const labels:Record<string,string> = {verified:'Verified',manual_pr:'Manual PR',missing_code:'Missing E-CODE',unknown_code:'Unknown E-CODE',inactive:'Inactive',needs_review:'Needs Review',unit_mismatch:'Unit Review',description_mismatch:'Description Review',pending_master:'Pending Master List',invalid_data:'Invalid Data',not_checked:'Revalidate'};
     return <div className="min-w-[160px] space-y-1 text-xs">
-        <p className={status==='verified'?'font-medium text-emerald-600':status==='manual_pr'?'text-muted-foreground':'font-medium text-amber-600'}>{labels[status] ?? status}</p>
-        {row.code_verified && status !== 'verified' && <p className="text-emerald-600">Code matched</p>}
+        <p className={status==='verified'?'font-medium text-emerald-700 dark:text-emerald-400':status==='manual_pr'?'text-muted-foreground':'font-medium text-amber-700 dark:text-amber-400'}>{labels[status] ?? status}</p>
+        {row.code_verified && status !== 'verified' && <p className="text-emerald-700 dark:text-emerald-400">Code matched</p>}
         {row.warnings?.map(w=><p key={w} className="text-muted-foreground">{w}</p>)}
         {row.master_description && row.description_mismatch && <><p>GEMI: {row.master_description}</p><Button type="button" variant="outline" size="sm" disabled={disabled} onClick={()=>onChange({description:row.master_description!})}>Use GEMI description</Button></>}
         {row.master_unit && row.unit_mismatch && <><p>GEMI unit: {row.master_unit}</p><p className="text-muted-foreground">Check quantity conversion before changing units.</p></>}
@@ -383,21 +397,21 @@ function ValidationControls({projectId,rows,setRows,disabled}:{projectId:number;
     }
     const counts = [
         ['Total Materials', rows.length, 'text-foreground'],
-        ['Fully Verified', rows.filter(r => r.validation_status === 'verified').length, 'text-emerald-600'],
-        ['Code Matched', rows.filter(r => r.code_verified === true || r.validation_status === 'verified').length, 'text-emerald-600'],
-        ['Pending Master List', rows.filter(r => r.validation_status === 'pending_master').length, 'text-amber-600'],
-        ['Requires Review', rows.filter(r => !!r.validation_status && !['verified','manual_pr','pending_master','not_checked'].includes(r.validation_status)).length, 'text-amber-600'],
+        ['Fully Verified', rows.filter(r => r.validation_status === 'verified').length, 'text-emerald-700 dark:text-emerald-400'],
+        ['Code Matched', rows.filter(r => r.code_verified === true || r.validation_status === 'verified').length, 'text-emerald-700 dark:text-emerald-400'],
+        ['Pending Master List', rows.filter(r => r.validation_status === 'pending_master').length, 'text-amber-700 dark:text-amber-400'],
+        ['Requires Review', rows.filter(r => !!r.validation_status && !['verified','manual_pr','pending_master','not_checked'].includes(r.validation_status)).length, 'text-amber-700 dark:text-amber-400'],
         ['Manual PR', rows.filter(r => r.validation_status === 'manual_pr').length, 'text-muted-foreground'],
     ] as const;
     const unchecked = rows.filter(r => !r.validation_status || r.validation_status === 'not_checked').length;
     return <div className="space-y-3">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-            {counts.map(([label,count,color]) => <div key={label} className="rounded-md border bg-card p-3"><p className="text-xs text-muted-foreground">{label}</p><p className={`mt-1 text-xl font-semibold tabular-nums ${color}`}>{count}</p></div>)}
+            {counts.map(([label,count,color]) => <StatCard key={label} title={label} value={<span className={color}>{count}</span>} className="gap-2 p-3"/>)}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">{unchecked} unchecked. Code Matched includes Fully Verified; Pending Master List is counted separately from Requires Review.</p>
             <Button type="button" variant="outline" size="sm" disabled={disabled||busy||!rows.length||rows.length>5000} onClick={()=>void revalidate()}><RefreshCw size={14} className={busy?'animate-spin':''}/>{busy?'Validating...':'Revalidate Materials'}</Button>
         </div>
-        {error&&<p role="alert" className="text-xs text-red-600">{error}</p>}
+        {error&&<p role="alert" className="text-xs text-red-700 dark:text-red-400">{error}</p>}
     </div>;
 }

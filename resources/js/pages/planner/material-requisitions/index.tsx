@@ -1,3 +1,7 @@
+import { Card } from '@/components/ui/card';
+import { PageContainer } from '@/components/shared/page-container';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatCard } from '@/components/shared/stat-card';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import {
@@ -148,7 +152,7 @@ export default function MaterialRequisitionsIndex() {
         <>
             <Head title="Material Requisitions" />
 
-            <main className="min-h-full min-w-0 space-y-5 bg-background p-4 text-foreground md:p-6">
+            <PageContainer>
 
                 {/* BACK NAVIGATION */}
 
@@ -163,24 +167,7 @@ export default function MaterialRequisitionsIndex() {
 
                 {/* PAGE HEADER */}
 
-                <header className="flex flex-wrap items-center justify-between gap-4">
-
-                    <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-red-700 dark:text-red-400">
-                            Field Operations
-                        </p>
-
-                        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-                            Material Requisitions
-                        </h1>
-
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            Prepare and track material requests
-                            for warehouse processing.
-                        </p>
-                    </div>
-
-                    {can_create ? (
+                <PageHeader eyebrow="Field Operations" title="Material Requisitions" description="Prepare and track material requests for warehouse processing." actions={<> {can_create ? (
                         <Button asChild>
                             <Link href={`${baseUrl}/create`}>
                                 <Plus size={16} />
@@ -192,13 +179,13 @@ export default function MaterialRequisitionsIndex() {
                             <Lock size={15} />
                             New Requisition
                         </Button>
-                    )}
+                    )} </>} />
+<section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><StatCard title="Total Requisitions" value={requisitions.length} icon={ClipboardList} /><StatCard title="Drafts" value={requisitions.filter(r=>r.status==='draft').length} icon={ClipboardList} /><StatCard title="Submitted" value={requisitions.filter(r=>r.status==='submitted').length} icon={ClipboardList} /><StatCard title="Allocated" value={requisitions.filter(r=>r.status==='allocated').length} icon={ClipboardList} /></section>
 
-                </header>
 
                 {/* PROJECT CONTEXT */}
 
-                <section className="rounded-lg border bg-card p-4">
+                <Card className="block gap-0 shadow-none rounded-lg border bg-card p-4">
 
                     <div className="flex flex-wrap items-start justify-between gap-3">
 
@@ -222,7 +209,7 @@ export default function MaterialRequisitionsIndex() {
 
                     </div>
 
-                </section>
+                </Card>
 
                 {/* ELIGIBILITY NOTICE */}
 
@@ -252,7 +239,7 @@ export default function MaterialRequisitionsIndex() {
 
                 {/* REQUISITION DIRECTORY */}
 
-                <section className="min-w-0 overflow-hidden rounded-lg border bg-card">
+                <Card className="block gap-0 py-0 shadow-none min-w-0 overflow-hidden rounded-lg border bg-card">
 
                     {/* TABLE HEADER */}
 
@@ -536,9 +523,9 @@ export default function MaterialRequisitionsIndex() {
 
                     </div>
 
-                </section>
+                </Card>
 
-            </main>
+            </PageContainer>
         </>
     );
 }

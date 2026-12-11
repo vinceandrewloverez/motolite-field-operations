@@ -1,3 +1,7 @@
+import { Card } from '@/components/ui/card';
+import { PageContainer } from '@/components/shared/page-container';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatCard } from '@/components/shared/stat-card';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 import {
@@ -429,7 +433,7 @@ export default function MaterialRequisitionShow() {
         <>
             <Head title={requisition.requisition_code}/>
 
-            <main className="min-h-full min-w-0 space-y-5 bg-background p-4 text-foreground md:p-6">
+            <PageContainer>
 
                 {/* BACK NAVIGATION */}
 
@@ -442,34 +446,18 @@ export default function MaterialRequisitionShow() {
 
                 {/* PAGE HEADER */}
 
-                <header className="flex flex-wrap items-start justify-between gap-3">
-
-                    <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-red-700 dark:text-red-400">
-                            Field Operations
-                        </p>
-
-                        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-                            {requisition.requisition_code}
-                        </h1>
-
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            Material Requisition
-                        </p>
-                    </div>
-
-                    <span className={`rounded-md px-3 py-1.5 text-xs font-medium ${
+                <PageHeader eyebrow="Field Operations" title={requisition.requisition_code} description="Material Requisition" actions={<> <span className={`rounded-md px-3 py-1.5 text-xs font-medium ${
                         statusStyles[requisition.status]
                         ?? 'bg-muted text-muted-foreground'
                     }`}>
                         {formatLabel(requisition.status)}
-                    </span>
+                    </span> </>} />
+<section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><StatCard title="Requested Materials" value={requisition.items.length} icon={ClipboardList} /><StatCard title="Verified" value={verifiedCount} icon={CheckCircle2} /><StatCard title="Requires Review" value={reviewCount} icon={AlertCircle} /><StatCard title="Manual PR" value={manualCount} icon={ClipboardList} /></section>
 
-                </header>
 
                 {/* PROJECT INFORMATION */}
 
-                <section className="rounded-lg border bg-card p-4">
+                <Card className="block gap-0 shadow-none rounded-lg border bg-card p-4">
 
                     <p className="font-mono text-xs text-muted-foreground">
                         {project.project_code}
@@ -503,7 +491,7 @@ export default function MaterialRequisitionShow() {
 
                     </div>
 
-                </section>
+                </Card>
 
                 {/* EDIT DRAFT */}
 
@@ -514,7 +502,7 @@ export default function MaterialRequisitionShow() {
                         className="space-y-4"
                     >
 
-                        <section className="space-y-4 rounded-lg border bg-card p-4">
+                        <Card className="block gap-0 shadow-none space-y-4 rounded-lg border bg-card p-4">
 
                             <h2 className="text-sm font-semibold">
                                 Edit Material Requisition
@@ -566,9 +554,9 @@ export default function MaterialRequisitionShow() {
                                 />
                             </div>
 
-                        </section>
+                        </Card>
 
-                        <section className="overflow-hidden rounded-lg border bg-card">
+                        <Card className="block gap-0 py-0 shadow-none overflow-hidden rounded-lg border bg-card">
 
                             <div className="space-y-3 border-b p-4">
 
@@ -693,7 +681,7 @@ export default function MaterialRequisitionShow() {
                                                             onChange={() =>
                                                                 toggleMaterial(material)
                                                             }
-                                                            className="size-4 accent-red-700"
+                                                            className="size-4 accent-primary"
                                                         />
                                                     </td>
 
@@ -765,7 +753,7 @@ export default function MaterialRequisitionShow() {
 
                             </div>
 
-                        </section>
+                        </Card>
 
                         {invalidDraft && (
                             <p className="text-xs text-red-600">
@@ -802,6 +790,7 @@ export default function MaterialRequisitionShow() {
 
                             <Button
                                 type="submit"
+                                loading={form.processing}
                                 disabled={
                                     form.processing
                                     || !form.data.items.length
@@ -825,7 +814,7 @@ export default function MaterialRequisitionShow() {
 
                         {/* REQUESTED MATERIALS */}
 
-                        <section className="min-w-0 overflow-hidden rounded-lg border bg-card">
+                        <Card className="block gap-0 py-0 shadow-none min-w-0 overflow-hidden rounded-lg border bg-card">
 
                             <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
 
@@ -995,11 +984,11 @@ export default function MaterialRequisitionShow() {
                                 Showing {filteredItems.length} of {requisition.items.length} materials
                             </div>
 
-                        </section>
+                        </Card>
 
                         {/* REMARKS */}
 
-                        <section className="space-y-4 rounded-lg border bg-card p-4">
+                        <Card className="block gap-0 shadow-none space-y-4 rounded-lg border bg-card p-4">
 
                             <div>
                                 <h2 className="text-sm font-semibold">
@@ -1021,7 +1010,7 @@ export default function MaterialRequisitionShow() {
                                 </p>
                             </div>
 
-                        </section>
+                        </Card>
 
                         {/* SUBMISSION READINESS */}
 
@@ -1240,7 +1229,7 @@ export default function MaterialRequisitionShow() {
                                         busy
                                         || (action === 'cancel' && !reason.trim())
                                     }
-                                    onClick={executeAction}
+                                    loading={busy} onClick={executeAction}
                                 >
                                     {busy
                                         ? 'Processing...'
@@ -1258,7 +1247,7 @@ export default function MaterialRequisitionShow() {
                     </div>
                 )}
 
-            </main>
+            </PageContainer>
         </>
     );
 }

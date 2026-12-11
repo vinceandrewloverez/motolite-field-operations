@@ -1,7 +1,6 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import {
-    Search,
     FileText,
     DraftingCompass,
     Image as ImageIcon,
@@ -16,7 +15,13 @@ import {
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { PageContainer } from '@/components/shared/page-container';
+import { PageHeader } from '@/components/shared/page-header';
+import { SectionCard } from '@/components/shared/section-card';
+import { TableToolbar } from '@/components/shared/table-toolbar';
+import { EmptyState } from '@/components/shared/empty-state';
 
 // ==========================================
 // TYPES
@@ -201,180 +206,39 @@ export default function PlansDrawings() {
         <>
             <Head title="Plans & Drawings" />
 
-            <main className="min-h-full min-w-0 space-y-6 bg-background p-4 text-foreground md:p-6">
-
-                {/* PAGE HEADER */}
-
-                <header className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-red-700 dark:text-red-400">
-                            Survey & Design
-                        </p>
-
-                        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-                            Plans & Drawings
-                        </h1>
-
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            Engineering document library
-                        </p>
-                    </div>
-
-                    <div className="flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-xs text-muted-foreground">
-                        <DraftingCompass size={16} />
-                        {documents.length} active documents
-                    </div>
-                </header>
-
-                {/* SEARCH AND PROJECT FILTER */}
-
-                <section className="space-y-4">
-                    <div className="flex flex-wrap items-center gap-3">
-
-                        <div className="relative min-w-[220px] flex-1">
-                            <Search
-                                size={17}
-                                className="absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-                            />
-
-                            <Input
-                                value={search}
-                                onChange={(event) =>
-                                    setSearch(event.target.value)
-                                }
-                                placeholder="Search drawings, projects or clients..."
-                                aria-label="Search engineering documents"
-                                className="pl-10"
-                            />
-                        </div>
-
-                        <select
-                            value={project}
-                            onChange={(event) =>
-                                setProject(event.target.value)
-                            }
-                            aria-label="Filter by project"
-                            className="h-9 max-w-full rounded-md border border-input bg-background px-3 text-sm"
-                        >
-                            <option value="all">
-                                All Projects
-                            </option>
-
-                            {projects.map((item) => (
-                                <option
-                                    key={item.id}
-                                    value={item.id}
-                                >
-                                    {item.name}
-                                </option>
-                            ))}
-                        </select>
-
-                        {hasFilters && (
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={clearFilters}
-                            >
-                                <X size={14} />
-                                Clear
-                            </Button>
-                        )}
-                    </div>
-
-                    {/* FILE TYPE FILTERS */}
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+            <PageContainer>
+                <PageHeader eyebrow="Survey & Design" title="Plans & Drawings"
+                    description="Engineering document library"
+                    actions={<Badge variant="outline" className="bg-card"><DraftingCompass /> {documents.length} active documents</Badge>} />
+                <SectionCard noPadding>
+                    <TableToolbar search={search} onSearchChange={setSearch}
+                        searchPlaceholder="Search drawings, projects or clients..."
+                        filters={<>
+                            <select value={project} onChange={event => setProject(event.target.value)} aria-label="Filter by project" className="h-9 max-w-full rounded-md border border-input bg-background px-3 text-xs">
+                                <option value="all">All Projects</option>
+                                {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                            </select>
+                            {hasFilters && <Button type="button" variant="ghost" size="sm" onClick={clearFilters}><X /> Clear</Button>}
+                        </>} />
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                         <div className="flex flex-wrap gap-2">
-                            {filters.map((item) => {
-                                const count =
-                                    item.value === 'all'
-                                        ? documents.length
-                                        : documents.filter(
-                                            (document) =>
-                                                document.file_type ===
-                                                item.value
-                                        ).length;
-
-                                return (
-                                    <button
-                                        key={item.value}
-                                        type="button"
-                                        aria-pressed={
-                                            filter === item.value
-                                        }
-                                        onClick={() =>
-                                            setFilter(item.value)
-                                        }
-                                        className={`flex items-center gap-2 rounded-md border px-3 py-2 text-xs font-medium transition-colors ${
-                                            filter === item.value
-                                                ? 'border-red-700/30 bg-red-500/10 text-red-700 dark:text-red-400'
-                                                : 'border-border bg-card text-muted-foreground hover:bg-muted'
-                                        }`}
-                                    >
-                                        {item.label}
-
-                                        <span className="tabular-nums opacity-70">
-                                            {count}
-                                        </span>
-                                    </button>
-                                );
-                            })}
+                            {filters.map(item => <Button key={item.value} type="button" size="sm" variant={filter === item.value ? 'default' : 'outline'} aria-pressed={filter === item.value} onClick={() => setFilter(item.value)}>
+                                {item.label} <span className="tabular-nums opacity-80">{item.value === 'all' ? documents.length : documents.filter(d => d.file_type === item.value).length}</span>
+                            </Button>)}
                         </div>
-
-                        <p className="text-xs text-muted-foreground">
-                            {filteredDocuments.length} results
-                        </p>
+                        <p className="text-xs text-muted-foreground">{filteredDocuments.length} results</p>
                     </div>
-                </section>
+                </SectionCard>
 
                 {/* DOCUMENT GALLERY */}
 
                 {filteredDocuments.length === 0 ? (
-                    <section className="flex flex-col items-center rounded-lg border border-dashed bg-card px-6 py-20 text-center">
-
-                        <FolderOpen
-                            size={48}
-                            strokeWidth={1.4}
-                            className="mb-4 text-muted-foreground/50"
-                        />
-
-                        <h2 className="text-base font-semibold">
-                            {documents.length
-                                ? 'No matching documents'
-                                : 'No engineering documents yet'}
-                        </h2>
-
-                        <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-                            {documents.length
-                                ? 'Try adjusting your search or filters.'
-                                : 'Active plans and drawings uploaded from Project Details will appear here.'}
-                        </p>
-
-                        {hasFilters ? (
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                className="mt-5"
-                                onClick={clearFilters}
-                            >
-                                Clear Filters
-                            </Button>
-                        ) : (
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                className="mt-5"
-                                asChild
-                            >
-                                <Link href="/designer/projects">
-                                    <FolderOpen size={15} />
-                                    Browse Projects
-                                </Link>
-                            </Button>
-                        )}
-                    </section>
+                    <SectionCard noPadding>
+                        <EmptyState icon={FolderOpen}
+                            title={documents.length ? 'No matching documents' : 'No engineering documents yet'}
+                            description={documents.length ? 'Try adjusting your search or filters.' : 'Active plans and drawings uploaded from Project Details will appear here.'}
+                            action={hasFilters ? <Button variant="outline" size="sm" onClick={clearFilters}>Clear Filters</Button> : <Button variant="outline" size="sm" asChild><Link href="/designer/projects"><FolderOpen /> Browse Projects</Link></Button>} />
+                    </SectionCard>
                 ) : (
                     <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                         {filteredDocuments.map((document) => (
@@ -401,7 +265,7 @@ export default function PlansDrawings() {
                         Active document revisions only
                     </span>
                 </footer>
-            </main>
+            </PageContainer>
 
             {/* FILE VIEWER */}
 
@@ -429,7 +293,7 @@ function DocumentCard({
     const [imageError, setImageError] = useState(false);
 
     return (
-        <article className="group flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md">
+        <Card className="group min-w-0 gap-0 overflow-hidden rounded-lg py-0 shadow-none transition-shadow hover:shadow-sm">
 
             {/* DOCUMENT COVER */}
 
@@ -577,7 +441,7 @@ function DocumentCard({
                     </Button>
                 </div>
             </div>
-        </article>
+        </Card>
     );
 }
 

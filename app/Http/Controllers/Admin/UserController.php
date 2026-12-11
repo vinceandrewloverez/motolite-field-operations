@@ -25,10 +25,14 @@ class UserController extends Controller
             'users' => User::query()
                 ->select([
                     'id',
+                    'first_name',
+                    'last_name',
                     'name',
                     'username',
                     'email',
                     'role',
+                    'must_change_password',
+                    'password_changed_at',
                     'created_at',
                     'updated_at',
                 ])
@@ -47,7 +51,17 @@ class UserController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'first_name' => [
+                'required',
+                'string',
+                'max:125',
+            ],
+
+            'last_name' => [
+                'required',
+                'string',
+                'max:125',
+            ],
 
             'username' => [
                 'required',
@@ -79,11 +93,20 @@ class UserController extends Controller
         DB::transaction(function () use ($validated) {
             $user = new User();
 
-            $user->name = $validated['name'];
+            $user->first_name = trim($validated['first_name']);
+            $user->last_name = trim($validated['last_name']);
+
+            $user->name = $user->first_name . ' ' . $user->last_name;
+
             $user->username = $validated['username'];
             $user->email = $validated['email'];
             $user->role = UserRole::from($validated['role']);
+
+            // Store the generated temporary password securely.
             $user->password = Hash::make($validated['password']);
+
+            $user->must_change_password = true;
+            $user->password_changed_at = null;
 
             $user->save();
 
@@ -107,21 +130,33 @@ class UserController extends Controller
         User $user
     ): RedirectResponse {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'first_name' => [
+                'required',
+                'string',
+                'max:125',
+            ],
+
+            'last_name' => [
+                'required',
+                'string',
+                'max:125',
+            ],
 
             'username' => [
                 'required',
                 'string',
                 'max:50',
                 'regex:/^[a-zA-Z0-9._-]+$/',
-                Rule::unique('users', 'username')->ignore($user->id),
+                Rule::unique('users', 'username')
+                    ->ignore($user->id),
             ],
 
             'email' => [
                 'required',
                 'email',
                 'max:255',
-                Rule::unique('users', 'email')->ignore($user->id),
+                Rule::unique('users', 'email')
+                    ->ignore($user->id),
             ],
 
             'role' => [
@@ -136,7 +171,7 @@ class UserController extends Controller
             ],
         ]);
 
-        // Prevent administrators from changing their own role
+        // Prevent administrators from changing their own role.
         if (
             $request->user()->id === $user->id &&
             $validated['role'] !== $user->role->value
@@ -149,45 +184,69 @@ class UserController extends Controller
         DB::transaction(function () use ($validated, $user) {
             $changes = [];
 
-            // Track name changes
-            if ($user->name !== $validated['name']) {
-                $changes[] = "Name: {$user->name} → {$validated['name']}";
+            $firstName = trim($validated['first_name']);
+            $lastName = trim($validated['last_name']);
+            $fullName = $firstName . ' ' . $lastName;
+
+            // Track name changes.
+            if ($user->name !== $fullName) {
+                $changes[] = "Name: {$user->name} → {$fullName}";
             }
 
-            // Track username changes
+            if ($user->first_name !== $firstName) {
+                $changes[] = 'First name updated';
+            }
+
+            if ($user->last_name !== $lastName) {
+                $changes[] = 'Last name updated';
+            }
+
+            // Track username changes.
             if ($user->username !== $validated['username']) {
-                $changes[] = "Username: {$user->username} → {$validated['username']}";
+                $changes[] =
+                    "Username: {$user->username} → {$validated['username']}";
             }
 
-            // Track email changes
+            // Track email changes.
             if ($user->email !== $validated['email']) {
-                $changes[] = "Email: {$user->email} → {$validated['email']}";
+                $changes[] =
+                    "Email: {$user->email} → {$validated['email']}";
+
                 $user->email_verified_at = null;
             }
 
-            // Track role changes
+            // Track role changes.
             $newRole = UserRole::from($validated['role']);
 
             if ($user->role !== $newRole) {
-                $changes[] = "Role: {$user->role->label()} → {$newRole->label()}";
+                $changes[] =
+                    "Role: {$user->role->label()} → {$newRole->label()}";
             }
 
-            $user->name = $validated['name'];
+            $user->first_name = $firstName;
+            $user->last_name = $lastName;
+            $user->name = $fullName;
+
             $user->username = $validated['username'];
             $user->email = $validated['email'];
             $user->role = $newRole;
 
-            // Update password without exposing it in activity logs
+            // Reset temporary password only when requested.
             if (!empty($validated['password'])) {
-                $user->password = Hash::make($validated['password']);
+                $user->password = Hash::make(
+                    $validated['password']
+                );
+
+                $user->must_change_password = true;
+                $user->password_changed_at = null;
                 $user->remember_token = null;
 
-                $changes[] = 'Password updated';
+                $changes[] = 'Temporary password reset';
             }
 
             $user->save();
 
-            // Record only actual changes
+            // Never include passwords in activity logs.
             if (!empty($changes)) {
                 ActivityLog::record(
                     'update',
@@ -209,7 +268,7 @@ class UserController extends Controller
         Request $request,
         User $user
     ): RedirectResponse {
-        // Prevent administrators from deleting themselves
+        // Prevent administrators from deleting themselves.
         if ($request->user()->id === $user->id) {
             throw ValidationException::withMessages([
                 'delete' => 'You cannot delete your own account.',
@@ -221,7 +280,7 @@ class UserController extends Controller
             $username = $user->username;
             $role = $user->role->label();
 
-            // Remove active database sessions
+            // Remove active database sessions.
             if (config('session.driver') === 'database') {
                 DB::connection(config('session.connection'))
                     ->table(config('session.table', 'sessions'))

@@ -18,11 +18,16 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 
 /**
  * @property int $id
+ * @property string|null $first_name
+ * @property string|null $last_name
  * @property string $name
+ * @property string|null $username
  * @property string $email
  * @property UserRole $role
+ * @property string|null $password
+ * @property bool $must_change_password
+ * @property Carbon|null $password_changed_at
  * @property Carbon|null $email_verified_at
- * @property string $password
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -30,17 +35,46 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable([
+    'first_name',
+    'last_name',
+    'name',
+    'username',
+    'email',
+    'password',
+])]
 #[Hidden([
     'password',
     'two_factor_secret',
     'two_factor_recovery_codes',
-    'remember_token'
+    'remember_token',
 ])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    // ==========================================
+    // MODEL EVENTS
+    // ==========================================
+
+    protected static function booted(): void
+    {
+        static::saving(function (User $user) {
+            if (
+                $user->isDirty(['first_name', 'last_name']) &&
+                filled($user->first_name) &&
+                filled($user->last_name)
+            ) {
+                $user->first_name = trim($user->first_name);
+                $user->last_name = trim($user->last_name);
+
+                $user->name = trim(
+                    $user->first_name . ' ' . $user->last_name
+                );
+            }
+        });
+    }
 
     // ==========================================
     // ATTRIBUTE CASTS
@@ -51,6 +85,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'must_change_password' => 'boolean',
+            'password_changed_at' => 'datetime',
 
             /* @chisel-2fa */
             'two_factor_confirmed_at' => 'datetime',

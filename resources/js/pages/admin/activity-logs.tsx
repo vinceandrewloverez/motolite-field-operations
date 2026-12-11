@@ -1,4 +1,3 @@
-
 import { Head, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import {
@@ -6,12 +5,21 @@ import {
     CalendarDays,
     LogIn,
     History,
-    Search,
     RefreshCw,
     ChevronLeft,
     ChevronRight,
     X,
 } from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { PageContainer } from '@/components/shared/page-container';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatCard } from '@/components/shared/stat-card';
+import { SectionCard } from '@/components/shared/section-card';
+import { DataTable, type DataTableColumn } from '@/components/shared/data-table';
+import { TableToolbar } from '@/components/shared/table-toolbar';
+import { StatusBadge, type StatusTone } from '@/components/shared/status-badge';
 
 type ActivityLog = {
     id: number;
@@ -44,16 +52,12 @@ const roleLabels: Record<string, string> = {
     warehouseman: 'Warehouseman',
 };
 
-const actionStyles: Record<string, string> = {
-    login: 'border-green-200 bg-green-50 text-green-700',
-    logout: 'border-zinc-200 bg-zinc-100 text-zinc-600',
-    create: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-    update: 'border-blue-200 bg-blue-50 text-blue-700',
-    delete: 'border-red-200 bg-red-50 text-red-700',
+const actionTones: Record<string, StatusTone> = {
+    login: 'success', logout: 'neutral', create: 'success',
+    update: 'info', delete: 'danger',
 };
 
-const inputClass =
-    'h-9 rounded-md border border-zinc-300 bg-white px-3 text-xs text-zinc-900 outline-none focus:border-red-700 focus:ring-2 focus:ring-red-100';
+const inputClass = 'h-9 rounded-md border border-input bg-background px-3 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring/50';
 
 export default function ActivityLogs() {
     const { logs = [], stats } =
@@ -170,381 +174,68 @@ export default function ActivityLogs() {
         module !== 'all' ||
         role !== 'all';
 
+    const actions = [...new Set(['login', 'logout', 'create', 'update', 'delete', ...logs.map(log => log.action)])];
+    const columns: DataTableColumn<ActivityLog>[] = [
+        { key: 'date', header: 'Date & Time', className: 'whitespace-nowrap', cell: log => (
+            <div><p className="font-medium">{formatDate(log.created_at)}</p><p className="text-[11px] text-muted-foreground">{formatTime(log.created_at)}</p></div>
+        ) },
+        { key: 'user', header: 'Performed By', className: 'whitespace-nowrap', cell: log => (
+            <div><p className="font-semibold">{log.user_name ?? 'System'}</p><p className="text-[11px] text-muted-foreground">{log.username ? `@${log.username}` : '—'}</p></div>
+        ) },
+        { key: 'role', header: 'Role', className: 'whitespace-nowrap', cell: log => roleLabels[log.role ?? ''] ?? log.role ?? '—' },
+        { key: 'action', header: 'Action', cell: log => <StatusBadge status={log.action} tone={actionTones[log.action] ?? 'neutral'} /> },
+        { key: 'module', header: 'Module', className: 'whitespace-nowrap', cell: log => log.module },
+        { key: 'description', header: 'Description', className: 'min-w-[250px] break-words leading-relaxed', cell: log => log.description },
+        { key: 'ip', header: 'IP Address', className: 'whitespace-nowrap font-mono text-[11px] text-muted-foreground', cell: log => log.ip_address ?? '—' },
+    ];
+
     return (
         <>
             <Head title="Activity Logs" />
-
-            <div className="min-h-full bg-zinc-100 p-4 text-zinc-900 md:p-6">
-
-                {/* PAGE HEADER */}
-                <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-red-700">
-                            Administration
-                        </p>
-
-                        <h1 className="mt-0.5 text-xl font-bold tracking-tight">
-                            Activity Logs
-                        </h1>
-
-                        <p className="mt-1 text-xs text-zinc-500">
-                            Monitor user activities and system changes.
-                        </p>
-                    </div>
-
-                    <button
-                        type="button"
-                        onClick={refreshLogs}
-                        disabled={refreshing}
-                        className="inline-flex items-center gap-2 rounded-md border border-zinc-300 bg-white px-4 py-2 text-xs font-medium transition hover:bg-zinc-50 disabled:opacity-50"
-                    >
-                        <RefreshCw
-                            size={14}
-                            className={
-                                refreshing ? 'animate-spin' : ''
-                            }
-                        />
-
+            <PageContainer>
+                <PageHeader eyebrow="Administration" title="Activity Logs" description="Monitor user activities and system changes." actions={
+                    <Button type="button" variant="outline" disabled={refreshing} onClick={refreshLogs}>
+                        <RefreshCw className={refreshing ? 'animate-spin' : ''} />
                         {refreshing ? 'Refreshing...' : 'Refresh'}
-                    </button>
+                    </Button>
+                } />
+                <div className="grid gap-4 sm:grid-cols-3">
+                    {statistics.map(stat => <StatCard key={stat.title} {...stat} />)}
                 </div>
-
-                {/* STATISTICS */}
-                <div className="mb-6 grid gap-3 sm:grid-cols-3">
-                    {statistics.map((stat) => (
-                        <div
-                            key={stat.title}
-                            className="rounded-lg border border-zinc-200 bg-white p-4"
-                        >
-                            <div className="flex items-center justify-between">
-                                <span className="text-xs font-medium text-zinc-500">
-                                    {stat.title}
-                                </span>
-
-                                <stat.icon
-                                    size={18}
-                                    className="text-zinc-400"
-                                />
-                            </div>
-
-                            <p className="mt-2 text-2xl font-bold tracking-tight">
-                                {stat.value}
-                            </p>
-
-                            <p className="mt-1 text-[11px] text-zinc-500">
-                                {stat.description}
-                            </p>
-                        </div>
-                    ))}
-                </div>
-
-                {/* ACTIVITY LOG TABLE */}
-                <section className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
-
-                    {/* TABLE HEADER */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-4 py-4">
-                        <div>
-                            <h2 className="text-sm font-semibold">
-                                System Activity
-                            </h2>
-
-                            <p className="mt-1 text-xs text-zinc-500">
-                                Audit trail of recorded system events.
-                            </p>
-                        </div>
-
-                        <span className="rounded border border-zinc-200 bg-zinc-50 px-2 py-1 text-[10px] font-semibold text-zinc-600">
-                            Read Only
-                        </span>
-                    </div>
-
-                    {/* SEARCH AND FILTERS */}
-                    <div className="flex flex-wrap items-center gap-3 border-b border-zinc-200 p-4">
-
-                        <div className="relative min-w-[220px] flex-1">
-                            <Search
-                                size={15}
-                                className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"
-                            />
-
-                            <input
-                                type="text"
-                                aria-label="Search activities"
-                                value={search}
-                                onChange={(e) => {
-                                    setSearch(e.target.value);
-                                    setPage(1);
-                                }}
-                                placeholder="Search user or activity..."
-                                className={`${inputClass} w-full pl-9`}
-                            />
-                        </div>
-
-                        {/* ACTION FILTER */}
-                        <select
-                            aria-label="Filter by action"
-                            value={action}
-                            onChange={(e) => {
-                                setAction(e.target.value);
-                                setPage(1);
-                            }}
-                            className={inputClass}
-                        >
-                            <option value="all">All Actions</option>
-                            <option value="login">Login</option>
-                            <option value="logout">Logout</option>
-                            <option value="create">Create</option>
-                            <option value="update">Update</option>
-                            <option value="delete">Delete</option>
-                        </select>
-
-                        {/* ROLE FILTER */}
-                        <select
-                            aria-label="Filter by role"
-                            value={role}
-                            onChange={(e) => {
-                                setRole(e.target.value);
-                                setPage(1);
-                            }}
-                            className={inputClass}
-                        >
-                            <option value="all">All Roles</option>
-
-                            {Object.entries(roleLabels).map(
-                                ([value, label]) => (
-                                    <option
-                                        key={value}
-                                        value={value}
-                                    >
-                                        {label}
-                                    </option>
-                                ),
-                            )}
-                        </select>
-
-                        {/* MODULE FILTER */}
-                        <select
-                            aria-label="Filter by module"
-                            value={module}
-                            onChange={(e) => {
-                                setModule(e.target.value);
-                                setPage(1);
-                            }}
-                            className={inputClass}
-                        >
-                            <option value="all">All Modules</option>
-
-                            {modules.map((item) => (
-                                <option key={item} value={item}>
-                                    {item}
-                                </option>
-                            ))}
-                        </select>
-
-                        {hasFilters && (
-                            <button
-                                type="button"
-                                onClick={clearFilters}
-                                className="inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-red-700"
-                            >
-                                <X size={13} />
-                                Clear Filters
-                            </button>
-                        )}
-                    </div>
-
-                    {/* TABLE */}
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
-
-                            <thead className="border-b border-zinc-200 bg-zinc-50 text-zinc-500">
-                                <tr>
-                                    {[
-                                        'Date & Time',
-                                        'Performed By',
-                                        'Role',
-                                        'Action',
-                                        'Module',
-                                        'Description',
-                                        'IP Address',
-                                    ].map((heading) => (
-                                        <th
-                                            key={heading}
-                                            className="whitespace-nowrap px-4 py-3 font-semibold"
-                                        >
-                                            {heading}
-                                        </th>
-                                    ))}
-                                </tr>
-                            </thead>
-
-                            <tbody className="divide-y divide-zinc-100">
-
-                                {visibleLogs.length === 0 ? (
-                                    <tr>
-                                        <td
-                                            colSpan={7}
-                                            className="px-4 py-16 text-center"
-                                        >
-                                            <History
-                                                size={32}
-                                                className="mx-auto mb-3 text-zinc-300"
-                                            />
-
-                                            <p className="text-sm font-medium text-zinc-600">
-                                                No activity records found
-                                            </p>
-
-                                            <p className="mt-1 text-xs text-zinc-400">
-                                                {hasFilters
-                                                    ? 'Try changing your search or filters.'
-                                                    : 'Recorded system events will appear here.'}
-                                            </p>
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    visibleLogs.map((log) => (
-                                        <tr
-                                            key={log.id}
-                                            className="transition hover:bg-zinc-50"
-                                        >
-                                            {/* DATE AND TIME */}
-                                            <td className="whitespace-nowrap px-4 py-3">
-                                                <p className="font-medium">
-                                                    {formatDate(log.created_at)}
-                                                </p>
-
-                                                <p className="mt-0.5 text-[11px] text-zinc-500">
-                                                    {formatTime(log.created_at)}
-                                                </p>
-                                            </td>
-
-                                            {/* USER */}
-                                            <td className="whitespace-nowrap px-4 py-3">
-                                                <p className="font-semibold">
-                                                    {log.user_name ?? 'System'}
-                                                </p>
-
-                                                <p className="mt-0.5 text-[11px] text-zinc-500">
-                                                    {log.username
-                                                        ? `@${log.username}`
-                                                        : '—'}
-                                                </p>
-                                            </td>
-
-                                            {/* ROLE */}
-                                            <td className="whitespace-nowrap px-4 py-3 text-zinc-600">
-                                                {roleLabels[log.role ?? '']
-                                                    ?? log.role
-                                                    ?? '—'}
-                                            </td>
-
-                                            {/* ACTION */}
-                                            <td className="px-4 py-3">
-                                                <span
-                                                    className={`inline-flex rounded border px-2 py-1 text-[10px] font-semibold uppercase ${
-                                                        actionStyles[log.action]
-                                                        ?? 'border-zinc-200 bg-zinc-50 text-zinc-600'
-                                                    }`}
-                                                >
-                                                    {log.action}
-                                                </span>
-                                            </td>
-
-                                            {/* MODULE */}
-                                            <td className="whitespace-nowrap px-4 py-3 text-zinc-600">
-                                                {log.module}
-                                            </td>
-
-                                            {/* DESCRIPTION */}
-                                            <td className="min-w-[250px] px-4 py-3 leading-relaxed text-zinc-600">
-                                                {log.description}
-                                            </td>
-
-                                            {/* IP ADDRESS */}
-                                            <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-zinc-500">
-                                                {log.ip_address ?? '—'}
-                                            </td>
-                                        </tr>
-                                    ))
-                                )}
-
-                            </tbody>
-                        </table>
-                    </div>
-
-                    {/* PAGINATION */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 bg-zinc-50 px-4 py-3">
-
-                        <p className="text-xs text-zinc-500">
-                            Showing{' '}
-                            {filteredLogs.length
-                                ? startIndex + 1
-                                : 0}
-                            {' – '}
-                            {Math.min(
-                                startIndex + pageSize,
-                                filteredLogs.length,
-                            )}
-                            {' of '}
-                            {filteredLogs.length} records
-                        </p>
-
+                <SectionCard title="System Activity" description="Audit trail of recorded system events." actions={<Badge variant="outline">Read Only</Badge>} noPadding>
+                    <TableToolbar search={search} onSearchChange={value => { setSearch(value); setPage(1); }} searchPlaceholder="Search user or activity..." filters={
+                        <>
+                            <select aria-label="Filter by action" value={action} onChange={e => { setAction(e.target.value); setPage(1); }} className={inputClass}>
+                                <option value="all">All Actions</option>
+                                {actions.map(item => <option key={item} value={item}>{item.replaceAll('_', ' ').replace(/^./, c => c.toUpperCase())}</option>)}
+                            </select>
+                            <select aria-label="Filter by role" value={role} onChange={e => { setRole(e.target.value); setPage(1); }} className={inputClass}>
+                                <option value="all">All Roles</option>
+                                {Object.entries(roleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                            </select>
+                            <select aria-label="Filter by module" value={module} onChange={e => { setModule(e.target.value); setPage(1); }} className={inputClass}>
+                                <option value="all">All Modules</option>
+                                {modules.map(item => <option key={item} value={item}>{item}</option>)}
+                            </select>
+                            {hasFilters && <Button type="button" variant="ghost" size="sm" onClick={clearFilters}><X /> Clear Filters</Button>}
+                        </>
+                    } />
+                    <DataTable columns={columns} data={visibleLogs} rowKey={log => log.id} emptyMessage="No activity records found" emptyDescription={hasFilters ? 'Try changing your search or filters.' : 'Recorded system events will appear here.'} />
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/30 px-4 py-3">
+                        <p className="text-xs text-muted-foreground">Showing {filteredLogs.length ? startIndex + 1 : 0} – {Math.min(startIndex + pageSize, filteredLogs.length)} of {filteredLogs.length} records</p>
                         <div className="flex items-center gap-2">
-
-                            <button
-                                type="button"
-                                aria-label="Previous page"
-                                disabled={currentPage === 1}
-                                onClick={() =>
-                                    setPage(currentPage - 1)
-                                }
-                                className="inline-flex items-center gap-1 rounded border border-zinc-300 bg-white px-3 py-1.5 text-xs hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
-                            >
-                                <ChevronLeft size={14} />
-                                Previous
-                            </button>
-
-                            <span className="px-2 text-xs text-zinc-500">
-                                {currentPage} / {totalPages}
-                            </span>
-
-                            <button
-                                type="button"
-                                aria-label="Next page"
-                                disabled={currentPage >= totalPages}
-                                onClick={() =>
-                                    setPage(currentPage + 1)
-                                }
-                                className="inline-flex items-center gap-1 rounded border border-zinc-300 bg-white px-3 py-1.5 text-xs hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
-                            >
-                                Next
-                                <ChevronRight size={14} />
-                            </button>
-
+                            <Button type="button" variant="outline" size="sm" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)} aria-label="Previous page"><ChevronLeft /> Previous</Button>
+                            <span className="text-xs text-muted-foreground tabular-nums">{currentPage} / {totalPages}</span>
+                            <Button type="button" variant="outline" size="sm" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)} aria-label="Next page">Next <ChevronRight /></Button>
                         </div>
                     </div>
-                </section>
-
-                {/* AUDIT INFORMATION */}
-                <div className="mt-4 flex items-start gap-2 text-[11px] text-zinc-500">
-                    <History size={14} className="shrink-0" />
-
-                    <p>
-                        Activity records are read-only and cannot be
-                        modified or deleted through this interface.
-                        Displaying up to the latest 500 records.
-                        All displayed timestamps use Philippine time.
-                    </p>
+                </SectionCard>
+                <div className="flex items-start gap-2 text-[11px] text-muted-foreground">
+                    <History className="size-4 shrink-0" />
+                    <p>Activity records are read-only through this interface. Displaying up to the latest 500 records. All displayed timestamps use Philippine time.</p>
                 </div>
-
-                {/* FOOTER */}
-                <footer className="mt-6 text-xs text-zinc-400">
-                    &copy; {new Date().getFullYear()} Motolite Energy Solutions
-                    &bull; System Administration
-                </footer>
-
-            </div>
+                <footer className="text-xs text-muted-foreground">&copy; {new Date().getFullYear()} Motolite Energy Solutions &bull; System Administration</footer>
+            </PageContainer>
         </>
     );
 }

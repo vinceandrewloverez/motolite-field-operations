@@ -2,6 +2,7 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import {
     Activity,
+    Users,
     FolderKanban,
     PauseCircle,
     CheckCircle2,
@@ -9,7 +10,6 @@ import {
     ChevronLeft,
     ChevronRight,
     ArrowUpRight,
-    Clock,
     AlertCircle,
     CalendarClock,
     CalendarOff,
@@ -17,6 +17,12 @@ import {
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { PageContainer } from '@/components/shared/page-container';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatCard } from '@/components/shared/stat-card';
+import { SectionCard } from '@/components/shared/section-card';
+import { EmptyState } from '@/components/shared/empty-state';
 
 // ==========================================
 // TYPES
@@ -46,6 +52,7 @@ type Project = {
 
 type PageProps = {
     projects: Project[];
+    stats?: { totalProjects: number; ongoing: number; onHold: number; completed: number };
     upcomingDeadlines: Project[];
     overdueProjects: Project[];
     unscheduledProjects: Project[];
@@ -191,6 +198,7 @@ function getStatusLabel(project: Project) {
 export default function PlannerDashboard() {
     const {
         projects = [],
+        stats,
         upcomingDeadlines = [],
         overdueProjects = [],
         unscheduledProjects = [],
@@ -213,7 +221,7 @@ export default function PlannerDashboard() {
     const kpis = [
         {
             title: 'Registered Projects',
-            value: totalProjects,
+            value: stats?.totalProjects ?? totalProjects,
             description: 'All registered projects',
             icon: FolderKanban,
             color: 'text-muted-foreground',
@@ -221,7 +229,7 @@ export default function PlannerDashboard() {
         },
         {
             title: 'Ongoing Projects',
-            value: ongoingProjects.length,
+            value: stats?.ongoing ?? ongoingProjects.length,
             description: 'Projects under execution',
             icon: Activity,
             color: 'text-blue-600',
@@ -229,7 +237,7 @@ export default function PlannerDashboard() {
         },
         {
             title: 'On Hold',
-            value: onHoldProjects.length,
+            value: stats?.onHold ?? onHoldProjects.length,
             description: 'Projects requiring resolution',
             icon: PauseCircle,
             color: 'text-amber-600',
@@ -237,7 +245,7 @@ export default function PlannerDashboard() {
         },
         {
             title: 'Completed Projects',
-            value: completedProjects.length,
+            value: stats?.completed ?? completedProjects.length,
             description: 'Successfully completed projects',
             icon: CheckCircle2,
             color: 'text-emerald-600',
@@ -273,66 +281,15 @@ export default function PlannerDashboard() {
         <>
             <Head title="Planner Dashboard" />
 
-            <main className="min-h-full min-w-0 space-y-6 bg-background p-4 text-foreground md:p-6">
-
-                {/* PAGE HEADER */}
-
-                <header className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-red-700 dark:text-red-400">
-                            Field Operations
-                        </p>
-
-                        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-                            Operations Overview
-                        </h1>
-
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            Monitor project schedules, resource availability,
-                            and deployment readiness.
-                        </p>
-                    </div>
-
-                    <div className="flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-xs text-muted-foreground">
-                        <Activity size={14} />
-                        Planner Workspace
-                    </div>
-                </header>
-
-                {/* KPI CARDS */}
-
-                <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <PageContainer>
+                <PageHeader eyebrow="Field Operations" title="Operations Overview"
+                    description="Monitor project schedules, resource availability, and deployment readiness."
+                    actions={<Badge variant="outline"><Activity className="size-3" /> Planner Workspace</Badge>}
+                />
+                <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     {kpis.map((item) => (
-                        <Link
-                            key={item.title}
-                            href={item.href}
-                            className="group rounded-lg border bg-card p-4 transition-colors hover:bg-accent/40"
-                        >
-                            <div className="flex items-center justify-between gap-2">
-                                <span className="text-xs font-medium text-muted-foreground">
-                                    {item.title}
-                                </span>
-
-                                <item.icon
-                                    size={18}
-                                    className={item.color}
-                                />
-                            </div>
-
-                            <div className="mt-3 flex items-end justify-between">
-                                <p className="text-3xl font-semibold tracking-tight tabular-nums">
-                                    {item.value}
-                                </p>
-
-                                <ArrowUpRight
-                                    size={15}
-                                    className="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
-                                />
-                            </div>
-
-                            <p className="mt-2 text-xs text-muted-foreground">
-                                {item.description}
-                            </p>
+                        <Link key={item.title} href={item.href} className="group rounded-lg focus-visible:outline-2 focus-visible:outline-ring">
+                            <StatCard title={item.title} value={item.value} description={item.description} icon={item.icon} className="h-full transition-colors group-hover:bg-accent/40" />
                         </Link>
                     ))}
                 </section>
@@ -349,24 +306,7 @@ export default function PlannerDashboard() {
 
                     {/* ACTION REQUIRED */}
 
-                    <div className="overflow-hidden rounded-lg border bg-card">
-
-                        <div className="flex items-center justify-between gap-3 border-b p-4">
-                            <div>
-                                <h2 className="text-sm font-semibold">
-                                    Action Required
-                                </h2>
-
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                    Projects requiring planner attention
-                                </p>
-                            </div>
-
-                            <span className="rounded-md bg-muted px-2 py-1 text-xs font-medium">
-                                {actionRequired.length} projects
-                            </span>
-                        </div>
-
+                    <SectionCard title="Action Required" description="Projects requiring planner attention" noPadding actions={<Badge variant="secondary">{actionRequired.length} projects</Badge>}>
                         {actionRequired.length === 0 ? (
                             <EmptyState
                                 icon={CheckCircle2}
@@ -395,22 +335,11 @@ export default function PlannerDashboard() {
                                 <ArrowUpRight size={13} />
                             </Link>
                         </div>
-                    </div>
+                    </SectionCard>
 
                     {/* UPCOMING DEADLINES */}
 
-                    <div className="overflow-hidden rounded-lg border bg-card">
-
-                        <div className="border-b p-4">
-                            <h2 className="text-sm font-semibold">
-                                Upcoming Deadlines
-                            </h2>
-
-                            <p className="mt-1 text-xs text-muted-foreground">
-                                Scheduled project completion dates
-                            </p>
-                        </div>
-
+                    <SectionCard title="Upcoming Deadlines" description="Scheduled project completion dates" noPadding>
                         {upcomingDeadlines.length === 0 ? (
                             <EmptyState
                                 icon={CalendarClock}
@@ -429,7 +358,7 @@ export default function PlannerDashboard() {
                                 )}
                             </div>
                         )}
-                    </div>
+                    </SectionCard>
                 </section>
 
                 {/* OVERDUE AND UNSCHEDULED PROJECTS */}
@@ -463,7 +392,7 @@ export default function PlannerDashboard() {
                     {' · '}
                     Planner Workspace
                 </footer>
-            </main>
+            </PageContainer>
         </>
     );
 }
@@ -608,33 +537,7 @@ function ProjectGantt({
     }
 
     return (
-        <section className="min-w-0 overflow-hidden rounded-lg border bg-card">
-
-            {/* GANTT HEADER */}
-
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
-                <div>
-                    <h2 className="flex items-center gap-2 text-sm font-semibold">
-                        <CalendarDays
-                            size={17}
-                            className="text-muted-foreground"
-                        />
-
-                        Project Schedule
-                    </h2>
-
-                    <p className="mt-1 text-xs text-muted-foreground">
-                        Master Gantt chart · All registered projects
-                    </p>
-                </div>
-
-                <span className="rounded-md bg-muted px-2.5 py-1 text-xs font-medium">
-                    {visibleProjects.length} scheduled
-                    {' · '}
-                    {projects.length} total
-                </span>
-            </div>
-
+        <SectionCard title="Project Schedule" description="Master Gantt chart · All registered projects" noPadding actions={<Badge variant="secondary">{visibleProjects.length} scheduled · {projects.length} total</Badge>}>
             {/* TIMELINE CONTROLS */}
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
@@ -1047,7 +950,7 @@ function ProjectGantt({
                 durations. Solid segments indicate
                 reported progress, not elapsed time.
             </div>
-        </section>
+        </SectionCard>
     );
 }
 
@@ -1202,24 +1105,7 @@ function ProjectIssueList({
     overdue?: boolean;
 }) {
     return (
-        <div className="overflow-hidden rounded-lg border bg-card">
-
-            <div className="flex items-center justify-between gap-3 border-b p-4">
-                <div>
-                    <h2 className="text-sm font-semibold">
-                        {title}
-                    </h2>
-
-                    <p className="mt-1 text-xs text-muted-foreground">
-                        {description}
-                    </p>
-                </div>
-
-                <span className="rounded-md bg-muted px-2 py-1 text-xs font-medium">
-                    {projects.length}
-                </span>
-            </div>
-
+        <SectionCard title={title} description={description} noPadding actions={<Badge variant="secondary">{projects.length}</Badge>}>
             {projects.length === 0 ? (
                 <EmptyState
                     icon={CheckCircle2}
@@ -1264,7 +1150,7 @@ function ProjectIssueList({
                     )}
                 </div>
             )}
-        </div>
+        </SectionCard>
     );
 }
 
@@ -1272,34 +1158,6 @@ function ProjectIssueList({
 // EMPTY STATE
 // ==========================================
 
-function EmptyState({
-    icon: Icon,
-    title,
-    description,
-}: {
-    icon: typeof Clock;
-    title: string;
-    description: string;
-}) {
-    return (
-        <div className="flex flex-col items-center px-5 py-10 text-center">
-            <div className="mb-3 rounded-full bg-muted p-3">
-                <Icon
-                    size={26}
-                    className="text-muted-foreground"
-                />
-            </div>
-
-            <p className="text-sm font-medium">
-                {title}
-            </p>
-
-            <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-                {description}
-            </p>
-        </div>
-    );
-}
 // Presentation-only planning data. No backend writes.
 function PlanningPreview({ projects }: { projects: Project[] }) {
     const today = startOfDay(new Date());
@@ -1327,7 +1185,7 @@ function PlanningPreview({ projects }: { projects: Project[] }) {
         <section className="grid items-start gap-4 2xl:grid-cols-2">
             <div className={panel}>
                 <div className={header}><h2 className="text-sm font-semibold">Manpower &amp; Team Availability</h2><p className="mt-1 text-xs text-muted-foreground">Dynamic project teams · next free dates</p></div>
-                <div className="grid grid-cols-3 gap-2 p-4">{[['Total workers',24],['Available today',free(0)],['Deployed',18]].map(([label,value])=><div key={label} className="rounded-md bg-muted/50 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p></div>)}</div>
+                <div className="grid grid-cols-3 gap-2 p-4">{[{title:'Total workers',value:24,icon:Users},{title:'Available today',value:free(0),icon:CheckCircle2},{title:'Deployed',value:18,icon:Activity}].map(item=><StatCard key={item.title} title={item.title} value={item.value} icon={item.icon}/>)}</div>
                 <div className="overflow-x-auto"><table className="w-full text-left"><thead className="bg-muted/50 text-muted-foreground"><tr>{['Team','Current assignment','Workers','Next free date'].map(t=><th key={t} className={cell}>{t}</th>)}</tr></thead><tbody className="divide-y">{teams.map(t=><tr key={t.name}><td className={cell}><button type="button" aria-expanded={expanded===t.name} onClick={()=>setExpanded(expanded===t.name?null:t.name)} className="font-semibold text-red-700 hover:underline dark:text-red-400">{t.name} ›</button></td><td className={cell}>{t.project}</td><td className={cell}>{t.members.length}</td><td className={`${cell} ${good} font-semibold`}>{date(t.end+1)}</td></tr>)}<tr><td className={cell}>Unassigned</td><td className={cell}>Available pool</td><td className={cell}>6</td><td className={`${cell} ${good}`}>Today</td></tr></tbody></table></div>
                 {teams.filter(t=>t.name===expanded).map(t=><div key={t.name} className="m-4 rounded-md border bg-muted/30 p-3"><p className="mb-2 text-xs font-semibold">{t.name} · Current members</p><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{t.members.map((m,i)=><div key={m} className="rounded border bg-card p-2 text-xs">{m}<p className="text-muted-foreground">{i===0?'Team lead':'Field worker'}</p></div>)}</div></div>)}
                 <p className="border-t p-3 text-xs text-muted-foreground">4 available workers have a future reservation. Teams return to the worker pool after completion.</p>

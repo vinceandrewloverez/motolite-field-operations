@@ -3,6 +3,7 @@ import { AppContent } from '@/components/app-content';
 import { AppShell } from '@/components/app-shell';
 import { AppSidebar } from '@/components/app-sidebar';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
+import GlobalLoader from '@/components/global-loader';
 import type { AppLayoutProps } from '@/types';
 
 export default function AppSidebarLayout({
@@ -11,6 +12,8 @@ export default function AppSidebarLayout({
 }: AppLayoutProps) {
     return (
         <AppShell variant="sidebar">
+            <GlobalLoader />
+
             <AppSidebar />
 
             <AppContent
@@ -26,3 +29,4 @@ export default function AppSidebarLayout({
         </AppShell>
     );
 }
+    

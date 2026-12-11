@@ -1,3 +1,4 @@
+
 import { router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import Loader from '@/components/ui/loader';
@@ -14,22 +15,10 @@ export default function GlobalLoader() {
     useEffect(() => {
         const removeStart = router.on('start', (event) => {
             const visit = event.detail.visit;
+            const method = visit.method.toLowerCase();
 
-            const currentPath = window.location.pathname;
-
-            const targetPath = new URL(
-                visit.url,
-                window.location.origin,
-            ).pathname;
-
-            // Ignore saving, updating, and deleting.
-            if (visit.method.toLowerCase() !== 'get') {
-                return;
-            }
-
-            // Ignore filtering, pagination, and refreshing
-            // within the current page.
-            if (currentPath === targetPath) {
+            // Ignore navigation, filtering, and pagination.
+            if (!['post', 'put', 'patch'].includes(method)) {
                 return;
             }
 

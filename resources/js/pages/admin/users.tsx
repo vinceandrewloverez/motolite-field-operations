@@ -5,9 +5,11 @@ import {
     Users,
     ShieldCheck,
     UserCog,
-    Search,
     Plus,
     Eye,
+    EyeOff,
+    Copy,
+    RefreshCw,
     Pencil,
     Trash2,
     X,
@@ -21,8 +23,21 @@ import {
     DialogDescription,
 } from '@/components/ui/dialog';
 
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { PageContainer } from '@/components/shared/page-container';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatCard } from '@/components/shared/stat-card';
+import { SectionCard } from '@/components/shared/section-card';
+import { DataTable, type DataTableColumn } from '@/components/shared/data-table';
+import { TableToolbar } from '@/components/shared/table-toolbar';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { Input } from '@/components/ui/input';
+
 type User = {
     id: number;
+    first_name: string | null;
+    last_name: string | null;
     name: string;
     username: string | null;
     email: string;
@@ -45,6 +60,8 @@ type PageProps = {
 };
 
 type FormData = {
+    first_name: string;
+    last_name: string;
     name: string;
     username: string;
     email: string;
@@ -56,21 +73,44 @@ type FormData = {
 type Mode = 'create' | 'view' | 'edit' | 'delete' | null;
 
 const emptyForm: FormData = {
+    first_name: '',
+    last_name: '',
     name: '',
     username: '',
     email: '',
-    role: 'worker',
+    role: '',
     password: '',
     password_confirmation: '',
 };
 
 const inputClass =
-    'h-9 w-full rounded-md border border-zinc-300 bg-white px-3 text-xs text-zinc-900 outline-none focus:border-red-700 focus:ring-2 focus:ring-red-100 disabled:bg-zinc-100';
+    'h-9 w-full rounded-md border border-input bg-background px-3 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-60';
+
+function generateTemporaryPassword(): string {
+    const groups = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnopqrstuvwxyz', '23456789', '!@#$%'];
+    const alphabet = groups.join('');
+    function randomIndex(max: number): number {
+        const buffer = new Uint32Array(1);
+        const limit = Math.floor(0x100000000 / max) * max;
+        do { crypto.getRandomValues(buffer); } while (buffer[0] >= limit);
+        return buffer[0] % max;
+    }
+    const chars = groups.map(group => group[randomIndex(group.length)]);
+    while (chars.length < 16) chars.push(alphabet[randomIndex(alphabet.length)]);
+    for (let i = chars.length - 1; i > 0; i--) {
+        const j = randomIndex(i + 1);
+        [chars[i], chars[j]] = [chars[j], chars[i]];
+    }
+    return chars.join('');
+}
 
 export default function AdminUsers() {
     const { auth, users = [], roles = [] } =
         usePage<PageProps>().props;
 
+
+    const [showPassword, setShowPassword] = useState(false);
+    const [copyMessage, setCopyMessage] = useState('');
     const [search, setSearch] = useState('');
     const [roleFilter, setRoleFilter] = useState('all');
     const [mode, setMode] = useState<Mode>(null);
@@ -125,9 +165,37 @@ export default function AdminUsers() {
         },
     ];
 
+    function updateName(first: string, last: string) {
+        const capitalize = (value: string) =>
+            value.replace(/(^|[\s-])\p{L}/gu, (match) => match.toUpperCase());
+
+        first = capitalize(first);
+        last = capitalize(last);
+
+
+        const name = [first.trim(), last.trim()].filter(Boolean).join(' ');
+        const slug = (value: string) => value.trim().toLowerCase()
+            .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-z0-9]+/g, '').trim();
+        const base = [slug(first), slug(last)].filter(Boolean).join('.').slice(0, 50);
+        const taken = new Set(users.map((user) => user.username?.toLowerCase()));
+        let username = base;
+        let suffix = 2;
+        while (username && taken.has(username)) {
+            const ending = String(suffix++);
+            username = base.slice(0, 50 - ending.length) + ending;
+        }
+        form.setData((previous) => ({ ...previous, first_name: first, last_name: last, name, username: mode === 'create' ? username : previous.username }));
+        form.clearErrors('first_name', 'last_name', 'name');
+        if (mode === 'create') form.clearErrors('username');
+    }
+
     function openCreate() {
+        const password = generateTemporaryPassword();
+        setCopyMessage('');
+        setShowPassword(true);
         form.clearErrors();
-        form.setData({ ...emptyForm });
+        form.setData({ ...emptyForm, password, password_confirmation: password });
         setSelectedUser(null);
         setMode('create');
     }
@@ -136,11 +204,15 @@ export default function AdminUsers() {
         user: User,
         nextMode: 'view' | 'edit' | 'delete',
     ) {
+        setShowPassword(false);
+        setCopyMessage('');
         form.clearErrors();
         setDeleteError('');
         setSelectedUser(user);
 
         form.setData({
+            first_name: user.first_name ?? '',
+            last_name: user.last_name ?? '',
             name: user.name,
             username: user.username ?? '',
             email: user.email,
@@ -153,6 +225,7 @@ export default function AdminUsers() {
     }
 
     function closeDialog() {
+        setShowPassword(false);
         setMode(null);
         setSelectedUser(null);
         form.clearErrors();
@@ -162,6 +235,12 @@ export default function AdminUsers() {
 
     function handleSubmit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
+        if (form.processing || isView) return;
+        if (!form.data.first_name.trim() || !form.data.last_name.trim()) {
+            if (!form.data.first_name.trim()) form.setError('first_name', 'First name is required.');
+            if (!form.data.last_name.trim()) form.setError('last_name', 'Last name is required.');
+            return;
+        }
 
         if (mode === 'create') {
             form.post('/admin/users', {
@@ -228,294 +307,60 @@ export default function AdminUsers() {
 
     const isSelf = selectedUser?.id === auth.user.id;
 
+    const columns: DataTableColumn<User>[] = [
+        {
+            key: 'employee', header: 'Employee',
+            cell: (user) => (
+                <div className="flex items-center gap-3">
+                    <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted font-semibold text-muted-foreground">{getInitials(user.name)}</div>
+                    <div>
+                        <p className="font-semibold">{user.name}{user.id === auth.user.id && <span className="ml-2 text-[10px] text-red-700 dark:text-red-400">You</span>}</p>
+                        <p className="text-[11px] text-muted-foreground">{user.email}</p>
+                    </div>
+                </div>
+            ),
+        },
+        { key: 'username', header: 'Username', cell: (user) => user.username ? `@${user.username}` : 'Not assigned' },
+        { key: 'role', header: 'Role', cell: (user) => <Badge variant="outline" className="bg-muted/50 text-[11px]">{roleLabels[user.role] ?? user.role}</Badge> },
+        { key: 'created', header: 'Date Created', className: 'whitespace-nowrap text-muted-foreground', cell: (user) => formatDate(user.created_at) },
+        {
+            key: 'actions', header: 'Actions', headerClassName: 'text-right',
+            cell: (user) => (
+                <div className="flex justify-end gap-1">
+                    <Button type="button" variant="ghost" size="icon" aria-label={`View ${user.name}`} title="View user" onClick={() => openUser(user, 'view')}><Eye /></Button>
+                    <Button type="button" variant="ghost" size="icon" aria-label={`Edit ${user.name}`} title="Edit user" onClick={() => openUser(user, 'edit')}><Pencil /></Button>
+                    <Button type="button" variant="ghost" size="icon" className="text-red-700 dark:text-red-400" aria-label={`Delete ${user.name}`} title="Delete user" disabled={user.id === auth.user.id} onClick={() => openUser(user, 'delete')}><Trash2 /></Button>
+                </div>
+            ),
+        },
+    ];
+
     return (
         <>
             <Head title="User Management" />
-
-            <div className="min-h-full bg-zinc-100 p-4 text-zinc-900 md:p-6">
-
-                {/* PAGE HEADER */}
-                <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-red-700">
-                            Administration
-                        </p>
-
-                        <h1 className="mt-0.5 text-xl font-bold">
-                            User Management
-                        </h1>
-
-                        <p className="mt-1 text-xs text-zinc-500">
-                            Manage employee accounts and assigned roles.
-                        </p>
-                    </div>
-
-                    <button
-                        type="button"
-                        onClick={openCreate}
-                        className="inline-flex items-center gap-2 rounded-md bg-red-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-red-800"
-                    >
-                        <Plus size={15} />
-                        Add User
-                    </button>
-                </div>
-
-                {/* SUCCESS MESSAGE */}
+            <PageContainer>
+                <PageHeader eyebrow="Administration" title="User Management" description="Manage employee accounts and assigned roles." actions={<Button type="button" onClick={openCreate}><Plus /> Add User</Button>} />
                 {notice && (
-                    <div
-                        role="status"
-                        className="mb-4 flex items-center justify-between rounded-md border border-green-200 bg-green-50 px-4 py-3 text-xs text-green-700"
-                    >
-                        {notice}
-
-                        <button
-                            type="button"
-                            aria-label="Dismiss notification"
-                            onClick={() => setNotice('')}
-                        >
-                            <X size={15} />
-                        </button>
+                    <div role="status" className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-400">
+                        {notice}<Button type="button" variant="ghost" size="icon" aria-label="Dismiss notification" onClick={() => setNotice('')}><X /></Button>
                     </div>
                 )}
-
-                {/* STATISTICS */}
-                <div className="mb-6 grid gap-3 sm:grid-cols-3">
-                    {statistics.map((stat) => (
-                        <div
-                            key={stat.title}
-                            className="rounded-lg border border-zinc-200 bg-white p-4"
-                        >
-                            <div className="flex items-center justify-between">
-                                <span className="text-xs font-medium text-zinc-500">
-                                    {stat.title}
-                                </span>
-
-                                <stat.icon
-                                    size={18}
-                                    className="text-zinc-400"
-                                />
-                            </div>
-
-                            <p className="mt-2 text-2xl font-bold">
-                                {stat.value}
-                            </p>
-                        </div>
-                    ))}
+                <div className="grid gap-4 sm:grid-cols-3">
+                    {statistics.map((stat) => <StatCard key={stat.title} title={stat.title} value={stat.value} icon={stat.icon} />)}
                 </div>
-
-                {/* USER DIRECTORY */}
-                <section className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
-
-                    <div className="border-b border-zinc-200 px-4 py-4">
-                        <h2 className="text-sm font-semibold">
-                            User Directory
-                        </h2>
-
-                        <p className="mt-1 text-xs text-zinc-500">
-                            Registered employee accounts.
-                        </p>
-                    </div>
-
-                    {/* SEARCH AND FILTERS */}
-                    <div className="flex flex-wrap items-center gap-3 border-b border-zinc-200 p-4">
-
-                        <div className="relative min-w-[200px] flex-1">
-                            <Search
-                                size={15}
-                                className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"
-                            />
-
-                            <input
-                                type="text"
-                                aria-label="Search users"
-                                value={search}
-                                onChange={(e) =>
-                                    setSearch(e.target.value)
-                                }
-                                placeholder="Search name, username, or email..."
-                                className={`${inputClass} pl-9`}
-                            />
-                        </div>
-
-                        <select
-                            aria-label="Filter by role"
-                            value={roleFilter}
-                            onChange={(e) =>
-                                setRoleFilter(e.target.value)
-                            }
-                            className="h-9 rounded-md border border-zinc-300 bg-white px-3 text-xs"
-                        >
-                            <option value="all">
-                                All Roles
-                            </option>
-
-                            {roles.map((role) => (
-                                <option
-                                    key={role.value}
-                                    value={role.value}
-                                >
-                                    {role.label}
-                                </option>
-                            ))}
-                        </select>
-
-                        {(search || roleFilter !== 'all') && (
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setSearch('');
-                                    setRoleFilter('all');
-                                }}
-                                className="text-xs text-zinc-500 hover:text-red-700"
-                            >
-                                Clear filters
-                            </button>
-                        )}
-                    </div>
-
-                    {/* USERS TABLE */}
-                    <div className="overflow-x-auto">
-                        <table className="w-full whitespace-nowrap text-left text-xs">
-
-                            <thead className="border-b border-zinc-200 bg-zinc-50 text-zinc-500">
-                                <tr>
-                                    <th className="px-4 py-3 font-semibold">
-                                        Employee
-                                    </th>
-                                    <th className="px-4 py-3 font-semibold">
-                                        Username
-                                    </th>
-                                    <th className="px-4 py-3 font-semibold">
-                                        Role
-                                    </th>
-                                    <th className="px-4 py-3 font-semibold">
-                                        Date Created
-                                    </th>
-                                    <th className="px-4 py-3 text-right font-semibold">
-                                        Actions
-                                    </th>
-                                </tr>
-                            </thead>
-
-                            <tbody className="divide-y divide-zinc-100">
-                                {filteredUsers.length === 0 ? (
-                                    <tr>
-                                        <td
-                                            colSpan={5}
-                                            className="px-4 py-12 text-center text-zinc-500"
-                                        >
-                                            No users found.
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    filteredUsers.map((user) => (
-                                        <tr
-                                            key={user.id}
-                                            className="hover:bg-zinc-50"
-                                        >
-                                            <td className="px-4 py-3">
-                                                <div className="flex items-center gap-3">
-                                                    <div className="flex size-9 items-center justify-center rounded-full bg-zinc-100 font-semibold text-zinc-600">
-                                                        {getInitials(user.name)}
-                                                    </div>
-
-                                                    <div>
-                                                        <p className="font-semibold">
-                                                            {user.name}
-
-                                                            {user.id === auth.user.id && (
-                                                                <span className="ml-2 text-[10px] font-normal text-red-700">
-                                                                    You
-                                                                </span>
-                                                            )}
-                                                        </p>
-
-                                                        <p className="mt-0.5 text-[11px] text-zinc-500">
-                                                            {user.email}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            </td>
-
-                                            <td className="px-4 py-3 text-zinc-600">
-                                                {user.username
-                                                    ? `@${user.username}`
-                                                    : 'Not assigned'}
-                                            </td>
-
-                                            <td className="px-4 py-3">
-                                                <span
-                                                    className={`rounded border px-2 py-1 text-[11px] font-medium ${
-                                                        user.role === 'system_admin'
-                                                            ? 'border-red-200 bg-red-50 text-red-700'
-                                                            : 'border-zinc-200 bg-zinc-50 text-zinc-700'
-                                                    }`}
-                                                >
-                                                    {roleLabels[user.role] ??
-                                                        user.role}
-                                                </span>
-                                            </td>
-
-                                            <td className="px-4 py-3 text-zinc-500">
-                                                {formatDate(user.created_at)}
-                                            </td>
-
-                                            <td className="px-4 py-3">
-                                                <div className="flex justify-end gap-1">
-
-                                                    <button
-                                                        type="button"
-                                                        title="View user"
-                                                        aria-label={`View ${user.name}`}
-                                                        onClick={() =>
-                                                            openUser(user, 'view')
-                                                        }
-                                                        className="rounded-md p-2 text-zinc-500 hover:bg-zinc-100"
-                                                    >
-                                                        <Eye size={15} />
-                                                    </button>
-
-                                                    <button
-                                                        type="button"
-                                                        title="Edit user"
-                                                        aria-label={`Edit ${user.name}`}
-                                                        onClick={() =>
-                                                            openUser(user, 'edit')
-                                                        }
-                                                        className="rounded-md p-2 text-blue-600 hover:bg-blue-50"
-                                                    >
-                                                        <Pencil size={15} />
-                                                    </button>
-
-                                                    <button
-                                                        type="button"
-                                                        title="Delete user"
-                                                        aria-label={`Delete ${user.name}`}
-                                                        disabled={
-                                                            user.id === auth.user.id
-                                                        }
-                                                        onClick={() =>
-                                                            openUser(user, 'delete')
-                                                        }
-                                                        className="rounded-md p-2 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-30"
-                                                    >
-                                                        <Trash2 size={15} />
-                                                    </button>
-
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <div className="border-t border-zinc-200 bg-zinc-50 px-4 py-3 text-xs text-zinc-500">
-                        Showing {filteredUsers.length} of {users.length} users
-                    </div>
-                </section>
-
+                <SectionCard title="User Directory" description="Registered employee accounts." noPadding>
+                    <TableToolbar search={search} onSearchChange={setSearch} searchPlaceholder="Search name, username, or email..." filters={
+                        <>
+                            <select aria-label="Filter by role" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="h-9 rounded-md border border-input bg-background px-3 text-xs text-foreground">
+                                <option value="all">All Roles</option>
+                                {roles.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
+                            </select>
+                            {(search || roleFilter !== 'all') && <Button type="button" variant="ghost" size="sm" onClick={() => { setSearch(''); setRoleFilter('all'); }}>Clear filters</Button>}
+                        </>
+                    } />
+                    <DataTable columns={columns} data={filteredUsers} rowKey={(user) => user.id} emptyMessage="No users found" emptyDescription="Try adjusting your search or filters." />
+                    <div className="border-t border-border bg-muted/30 px-4 py-3 text-xs text-muted-foreground">Showing {filteredUsers.length} of {users.length} users</div>
+                </SectionCard>
                 {/* CREATE, VIEW, EDIT MODAL */}
                 <Dialog
                     open={
@@ -529,7 +374,7 @@ export default function AdminUsers() {
                         }
                     }}
                 >
-                    <DialogContent className="max-h-[90vh] overflow-y-auto bg-white text-zinc-900 sm:max-w-lg">
+                    <DialogContent className="max-h-[90vh] overflow-y-auto bg-background text-foreground sm:max-w-lg">
 
                         <DialogHeader>
                             <DialogTitle>
@@ -552,41 +397,33 @@ export default function AdminUsers() {
 
                             <div className="grid gap-4 sm:grid-cols-2">
 
-{/* NAME */}
+{mode === 'edit' && selectedUser && (!selectedUser.first_name || !selectedUser.last_name) && (
+    <p className="text-xs text-muted-foreground sm:col-span-2">
+        Existing full name: {selectedUser.name}. Please enter the correct first and last names before saving.
+    </p>
+)}
+<div className="space-y-1.5">
+    <label htmlFor="first_name" className="text-xs font-semibold">First Name *</label>
+    <Input id="first_name" value={form.data.first_name} onChange={(e) => updateName(e.target.value, form.data.last_name)} required={!isView} maxLength={125} disabled={isView || form.processing} placeholder="Juan" className={inputClass} />
+    <FieldError message={form.errors.first_name} />
+</div>
+<div className="space-y-1.5">
+    <label htmlFor="last_name" className="text-xs font-semibold">Last Name *</label>
+    <Input id="last_name" value={form.data.last_name} onChange={(e) => updateName(form.data.first_name, e.target.value)} required={!isView} maxLength={125} disabled={isView || form.processing} placeholder="Dela Cruz" className={inputClass} />
+    <FieldError message={form.errors.last_name} />
+</div>
 <div className="space-y-1.5 sm:col-span-2">
-    <label htmlFor="name" className="text-xs font-semibold">
-        Full Name *
-    </label>
-
-    <input
-        id="name"
-        type="text"
-        value={form.data.name}
-        onChange={(e) =>
-            form.setData(
-                'name',
-                e.target.value.replace(
-                    /(^|\s)\p{L}/gu,
-                    (char) => char.toUpperCase()
-                )
-            )
-        }
-        disabled={isView}
-        required
-        placeholder="Juan Dela Cruz"
-        className={inputClass}
-    />
-
-    <FieldError message={form.errors.name} />
+    <label htmlFor="name" className="text-xs font-semibold">Full Name (auto-generated)</label>
+    <Input id="name" value={form.data.name} readOnly disabled={isView || form.processing} className={inputClass} />
 </div>
 
-                                {/* USERNAME */}
+{/* USERNAME */}
                                 <div className="space-y-1.5">
                                     <label htmlFor="username" className="text-xs font-semibold">
-                                        Username *
+                                        {mode === 'create' ? 'Username (auto-generated)' : 'Username *'}
                                     </label>
 
-                                    <input
+                                    <Input
                                         id="username"
                                         type="text"
                                         value={form.data.username}
@@ -596,8 +433,9 @@ export default function AdminUsers() {
                                                 e.target.value.toLowerCase(),
                                             )
                                         }
-                                        disabled={isView}
+                                        disabled={isView || form.processing}
                                         required
+                                        maxLength={50}
                                         placeholder="juan.delacruz"
                                         className={inputClass}
                                     />
@@ -617,10 +455,11 @@ export default function AdminUsers() {
                                         onChange={(e) =>
                                             form.setData('role', e.target.value)
                                         }
-                                        disabled={isView || isSelf}
+                                        disabled={isView || isSelf || form.processing}
                                         required
                                         className={inputClass}
                                     >
+                                        <option value="" disabled>Select a role</option>
                                         {roles.map((role) => (
                                             <option
                                                 key={role.value}
@@ -640,14 +479,14 @@ export default function AdminUsers() {
                                         Email Address *
                                     </label>
 
-                                    <input
+                                    <Input
                                         id="email"
                                         type="email"
                                         value={form.data.email}
                                         onChange={(e) =>
                                             form.setData('email', e.target.value)
                                         }
-                                        disabled={isView}
+                                        disabled={isView || form.processing}
                                         required
                                         placeholder="employee@motolite.com"
                                         className={inputClass}
@@ -656,71 +495,74 @@ export default function AdminUsers() {
                                     <FieldError message={form.errors.email} />
                                 </div>
 
-                                {/* PASSWORD */}
+                                {/* ACCOUNT CREDENTIALS */}
                                 {!isView && (
-                                    <>
-                                        <div className="space-y-1.5">
-                                            <label htmlFor="password" className="text-xs font-semibold">
-                                                {mode === 'edit'
-                                                    ? 'New Password'
-                                                    : 'Password *'}
-                                            </label>
-
-                                            <input
+                                    <div className="space-y-2 border-t border-border pt-4 sm:col-span-2">
+                                        <h3 className="text-sm font-semibold">Account Credentials</h3>
+                                        <label htmlFor="password" className="text-xs font-semibold">
+                                            {mode === 'create' ? 'Temporary Password *' : 'New Temporary Password (optional)'}
+                                        </label>
+                                        <div className="relative">
+                                            <Input
                                                 id="password"
-                                                type="password"
+                                                type={showPassword ? 'text' : 'password'}
                                                 autoComplete="new-password"
                                                 value={form.data.password}
-                                                onChange={(e) =>
-                                                    form.setData(
-                                                        'password',
-                                                        e.target.value,
-                                                    )
-                                                }
+                                                readOnly
                                                 required={mode === 'create'}
+                                                disabled={form.processing}
                                                 minLength={8}
-                                                placeholder="Minimum 8 characters"
-                                                className={inputClass}
+                                                placeholder="Generate a temporary password"
+                                                className={`${inputClass} pr-10`}
                                             />
-
-                                            <FieldError message={form.errors.password} />
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                className="absolute right-0 top-0 h-full"
+                                                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                                aria-pressed={showPassword}
+                                                onClick={() => setShowPassword((previous) => !previous)}
+                                            >
+                                                {showPassword ? <EyeOff /> : <Eye />}
+                                            </Button>
                                         </div>
-
-                                        <div className="space-y-1.5">
-                                            <label htmlFor="password_confirmation" className="text-xs font-semibold">
-                                                Confirm Password
-                                            </label>
-
-                                            <input
-                                                id="password_confirmation"
-                                                type="password"
-                                                autoComplete="new-password"
-                                                value={form.data.password_confirmation}
-                                                onChange={(e) =>
-                                                    form.setData(
-                                                        'password_confirmation',
-                                                        e.target.value,
-                                                    )
+                                        <div className="flex flex-wrap gap-2">
+                                            <Button type="button" variant="outline" size="sm" disabled={form.processing} onClick={() => {
+                                                const password = generateTemporaryPassword();
+                                                form.setData(previous => ({ ...previous, password, password_confirmation: password }));
+                                                setCopyMessage('');
+                                                setShowPassword(true);
+                                            }}><RefreshCw /> {form.data.password ? 'Regenerate' : 'Generate password'}</Button>
+                                            <Button type="button" variant="outline" size="sm" disabled={!form.data.password || form.processing} onClick={async () => {
+                                                try {
+                                                    await navigator.clipboard.writeText(form.data.password);
+                                                    setCopyMessage('Password copied.');
+                                                } catch {
+                                                    setCopyMessage('Clipboard unavailable. Reveal and copy the password manually.');
                                                 }
-                                                required={
-                                                    mode === 'create' ||
-                                                    !!form.data.password
-                                                }
-                                                className={inputClass}
-                                            />
+                                            }}><Copy /> Copy</Button>
+                                            {mode === 'edit' && form.data.password && <Button type="button" variant="ghost" size="sm" disabled={form.processing} onClick={() => {
+                                                form.setData(previous => ({ ...previous, password: '', password_confirmation: '' }));
+                                                setCopyMessage('');
+                                            }}>Keep existing password</Button>}
                                         </div>
-                                    </>
-                                )}
-
-                                {mode === 'edit' && (
-                                    <p className="text-[11px] text-zinc-500 sm:col-span-2">
-                                        Leave the password fields blank to retain
-                                        the existing password.
-                                    </p>
+                                        {copyMessage && <p role="status" className="text-xs text-muted-foreground">{copyMessage}</p>}
+                                        <FieldError message={form.errors.password} />
+                                        <FieldError message={form.errors.password_confirmation} />
+                                        <p className="text-xs text-muted-foreground">
+                                            {mode === 'edit'
+                                                ? 'Leave blank to retain the existing password.'
+                                                : 'Copy this temporary password before creating the account and share it securely.'}
+                                        </p>
+                                        <p className="rounded-md border border-border bg-muted/50 p-3 text-xs text-muted-foreground">
+                                            Employees should change their password after signing in. Mandatory first-login password changes are not yet enforced.
+                                        </p>
+                                    </div>
                                 )}
 
                                 {isView && selectedUser && (
-                                    <div className="space-y-1 text-xs text-zinc-500 sm:col-span-2">
+                                    <div className="space-y-1 text-xs text-muted-foreground sm:col-span-2">
                                         <p>
                                             Date created: {formatDate(selectedUser.created_at)}
                                         </p>
@@ -733,114 +575,35 @@ export default function AdminUsers() {
                             </div>
 
                             {/* FORM ACTIONS */}
-                            <div className="flex justify-end gap-2 border-t border-zinc-200 pt-4">
+                            <div className="flex justify-end gap-2 border-t border-border pt-4">
 
-                                <button
-                                    type="button"
-                                    disabled={form.processing}
-                                    onClick={closeDialog}
-                                    className="rounded-md border border-zinc-300 px-4 py-2 text-xs font-medium hover:bg-zinc-50"
-                                >
+                                <Button type="button" variant="outline" disabled={form.processing} onClick={closeDialog}>
                                     {isView ? 'Close' : 'Cancel'}
-                                </button>
-
+                                </Button>
                                 {!isView && (
-                                    <button
-                                        type="submit"
-                                        disabled={form.processing}
-                                        className="rounded-md bg-red-700 px-4 py-2 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-50"
-                                    >
-                                        {form.processing
-                                            ? 'Saving...'
-                                            : mode === 'create'
-                                              ? 'Create User'
-                                              : 'Save Changes'}
-                                    </button>
+                                    <Button type="submit" loading={form.processing}>
+                                        {mode === 'create' ? 'Create User' : 'Save Changes'}
+                                    </Button>
                                 )}
-
                             </div>
                         </form>
                     </DialogContent>
                 </Dialog>
 
-                {/* DELETE CONFIRMATION */}
-                <Dialog
-                    open={mode === 'delete'}
-                    onOpenChange={(open) => {
-                        if (!open && !deleting) closeDialog();
-                    }}
-                >
-                    <DialogContent className="bg-white text-zinc-900 sm:max-w-md">
-
-                        <DialogHeader>
-                            <div className="mb-2 flex size-11 items-center justify-center rounded-full bg-red-50 text-red-700">
-                                <Trash2 size={21} />
-                            </div>
-
-                            <DialogTitle>
-                                Delete User
-                            </DialogTitle>
-
-                            <DialogDescription>
-                                Permanently remove this employee account.
-                            </DialogDescription>
-                        </DialogHeader>
-
-                        <div className="rounded-md border border-zinc-200 bg-zinc-50 p-3">
-                            <p className="text-sm font-semibold">
-                                {selectedUser?.name}
-                            </p>
-
-                            <p className="mt-1 text-xs text-zinc-500">
-                                @{selectedUser?.username}
-                            </p>
-                        </div>
-
-                        <p className="text-xs leading-relaxed text-zinc-600">
-                            Are you sure you want to delete this user?
-                            This action cannot be undone.
-                        </p>
-
-                        <FieldError message={deleteError} />
-
-                        <div className="flex justify-end gap-2">
-                            <button
-                                type="button"
-                                onClick={closeDialog}
-                                disabled={deleting}
-                                className="rounded-md border border-zinc-300 px-4 py-2 text-xs font-medium hover:bg-zinc-50"
-                            >
-                                Cancel
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={handleDelete}
-                                disabled={deleting}
-                                className="rounded-md bg-red-700 px-4 py-2 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-50"
-                            >
-                                {deleting ? 'Deleting...' : 'Delete User'}
-                            </button>
-                        </div>
-                    </DialogContent>
-                </Dialog>
-
-                <footer className="mt-6 text-xs text-zinc-400">
-                    &copy; {new Date().getFullYear()} Motolite Energy Solutions
-                    &bull; System Administration
-                </footer>
-
-            </div>
+                <ConfirmDialog open={mode === 'delete'} onOpenChange={(open) => { if (!open) closeDialog(); }} title="Delete User" description="Permanently remove this employee account. This action cannot be undone." confirmLabel="Delete User" variant="destructive" processing={deleting} onConfirm={handleDelete}>
+                    <div className="rounded-md border border-border bg-muted/40 p-3">
+                        <p className="text-sm font-semibold">{selectedUser?.name}</p>
+                        <p className="text-xs text-muted-foreground">@{selectedUser?.username}</p>
+                    </div>
+                    <FieldError message={deleteError} />
+                </ConfirmDialog>
+                <footer className="text-xs text-muted-foreground">&copy; {new Date().getFullYear()} Motolite Energy Solutions &bull; System Administration</footer>
+            </PageContainer>
         </>
     );
 }
 
 function FieldError({ message }: { message?: string }) {
     if (!message) return null;
-
-    return (
-        <p className="mt-1 text-[11px] text-red-600">
-            {message}
-        </p>
-    );
+    return <p className="mt-1 text-[11px] text-red-700 dark:text-red-400">{message}</p>;
 }

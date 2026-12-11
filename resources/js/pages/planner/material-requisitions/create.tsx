@@ -1,3 +1,7 @@
+import { Card } from '@/components/ui/card';
+import { PageContainer } from '@/components/shared/page-container';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatCard } from '@/components/shared/stat-card';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 import {
@@ -271,7 +275,7 @@ export default function CreateMaterialRequisition() {
         <>
             <Head title="Create Material Requisition" />
 
-            <main className="min-h-full min-w-0 space-y-5 bg-background p-4 text-foreground md:p-6">
+            <PageContainer>
 
                 <Button variant="ghost" size="sm" asChild>
                     <Link href={baseUrl}>
@@ -282,25 +286,15 @@ export default function CreateMaterialRequisition() {
 
                 {/* PAGE HEADER */}
 
-                <header>
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-red-700 dark:text-red-400">
-                        Field Operations
-                    </p>
+                <PageHeader eyebrow="Field Operations" title="Create Material Requisition" description="Select required materials from the active BOM."  />
+<section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><StatCard title="BOM Materials" value={materials.length} icon={FileSpreadsheet} /><StatCard title="Selected Materials" value={form.data.items.length} icon={ClipboardList} /><StatCard title="Requires Review" value={reviewCount} icon={AlertCircle} /><StatCard title="Manual PR" value={manualCount} icon={ClipboardList} /></section>
 
-                    <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-                        Create Material Requisition
-                    </h1>
-
-                    <p className="mt-1 text-sm text-muted-foreground">
-                        Select required materials from the active BOM.
-                    </p>
-                </header>
 
                 <form onSubmit={submit} className="space-y-5">
 
                     {/* PROJECT CONTEXT */}
 
-                    <section className="rounded-lg border bg-card p-4">
+                    <Card className="block gap-0 shadow-none rounded-lg border bg-card p-4">
 
                         <p className="font-mono text-xs text-muted-foreground">
                             {project.project_code}
@@ -352,11 +346,11 @@ export default function CreateMaterialRequisition() {
                             </div>
 
                         </div>
-                    </section>
+                    </Card>
 
                     {/* MATERIAL SELECTION */}
 
-                    <section className="min-w-0 overflow-hidden rounded-lg border bg-card">
+                    <Card className="block gap-0 py-0 shadow-none min-w-0 overflow-hidden rounded-lg border bg-card">
 
                         <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
 
@@ -490,7 +484,7 @@ export default function CreateMaterialRequisition() {
                                                     || !selectable.length
                                                 }
                                                 onChange={toggleAll}
-                                                className="size-4 accent-red-700"
+                                                className="size-4 accent-primary"
                                             />
                                         </th>
 
@@ -557,7 +551,7 @@ export default function CreateMaterialRequisition() {
                                                         onChange={() =>
                                                             toggleMaterial(material)
                                                         }
-                                                        className="size-4 accent-red-700"
+                                                        className="size-4 accent-primary"
                                                     />
                                                 </td>
 
@@ -670,7 +664,7 @@ export default function CreateMaterialRequisition() {
                             Showing {filteredMaterials.length} of {materials.length} materials
                         </div>
 
-                    </section>
+                    </Card>
 
                     {/* VALIDATION NOTICE */}
 
@@ -700,7 +694,7 @@ export default function CreateMaterialRequisition() {
 
                     {/* REMARKS */}
 
-                    <section className="space-y-3 rounded-lg border bg-card p-4">
+                    <Card className="block gap-0 shadow-none space-y-3 rounded-lg border bg-card p-4">
 
                         <label
                             htmlFor="remarks"
@@ -725,7 +719,7 @@ export default function CreateMaterialRequisition() {
                             className="w-full rounded-md border border-input bg-background p-3 text-sm"
                         />
 
-                    </section>
+                    </Card>
 
                     {/* SERVER VALIDATION ERRORS */}
 
@@ -773,6 +767,7 @@ export default function CreateMaterialRequisition() {
 
                             <Button
                                 type="submit"
+                                loading={form.processing}
                                 disabled={
                                     form.processing
                                     || !form.data.items.length
@@ -792,7 +787,7 @@ export default function CreateMaterialRequisition() {
 
                 </form>
 
-            </main>
+            </PageContainer>
         </>
     );
 }

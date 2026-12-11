@@ -2,10 +2,11 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import {
     Search,
-    FileSpreadsheet,
-    FolderOpen,
+    FolderKanban,
     CheckCircle2,
     Clock,
+    FileSpreadsheet,
+    FolderOpen,
     AlertCircle,
     Download,
     ExternalLink,
@@ -18,6 +19,13 @@ import {
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PageContainer } from '@/components/shared/page-container';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatCard } from '@/components/shared/stat-card';
+import { StatusBadge } from '@/components/shared/status-badge';
+import { EmptyState } from '@/components/shared/empty-state';
+import { TableToolbar } from '@/components/shared/table-toolbar';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 
 // ==========================================
 // TYPES
@@ -161,31 +169,18 @@ export default function BillOfMaterials() {
         <>
             <Head title="Bill of Materials" />
 
-            <main className="min-h-full min-w-0 space-y-5 bg-background p-4 text-foreground md:p-6">
+            <PageContainer>
+                <PageHeader eyebrow="Survey & Design" title="Bill of Materials"
+                    description="Review project material requirements and BOM readiness."
+                    actions={<div className="flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-xs text-muted-foreground"><FileSpreadsheet size={16} /> BOM Workspace</div>}
+                />
 
-                {/* PAGE HEADER */}
-
-                <header className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-red-700 dark:text-red-400">
-                            Survey & Design
-                        </p>
-
-                        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-                            Bill of Materials
-                        </h1>
-
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            Review project material requirements
-                            and BOM readiness.
-                        </p>
-                    </div>
-
-                    <div className="flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-xs text-muted-foreground">
-                        <FileSpreadsheet size={16} />
-                        BOM Workspace
-                    </div>
-                </header>
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <StatCard title="Total Projects" value={projects.length} description="All registered projects" icon={FolderKanban} />
+                    <StatCard title="Ready for Requisition" value={projects.filter(p => p.readiness === 'ready').length} description="Active BOMs with saved materials" icon={CheckCircle2} />
+                    <StatCard title="Awaiting BOM" value={projects.filter(p => p.readiness === 'awaiting_bom').length} description="No active BOM document" icon={Clock} />
+                    <StatCard title="Needs Review" value={projects.filter(p => p.readiness === 'needs_review').length} description="Active BOMs missing material records" icon={AlertCircle} />
+                </div>
 
                 {/* SPLIT-PANE WORKSPACE */}
 
@@ -254,28 +249,7 @@ export default function BillOfMaterials() {
                         <div className="max-h-[650px] flex-1 space-y-1 overflow-y-auto p-2">
 
                             {filteredProjects.length === 0 ? (
-                                <div className="px-4 py-12 text-center">
-                                    <FolderOpen
-                                        size={30}
-                                        className="mx-auto mb-3 text-muted-foreground"
-                                    />
-
-                                    <p className="text-sm font-medium">
-                                        No projects found
-                                    </p>
-
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="mt-3"
-                                        onClick={() => {
-                                            setSearch('');
-                                            setFilter('all');
-                                        }}
-                                    >
-                                        Clear Filters
-                                    </Button>
-                                </div>
+                                <EmptyState compact icon={FolderOpen} title="No projects found" action={<Button variant="ghost" size="sm" onClick={() => { setSearch(''); setFilter('all'); }}>Clear Filters</Button>} />
                             ) : (
                                 filteredProjects.map((project) => {
                                     const selected =
@@ -351,21 +325,7 @@ export default function BillOfMaterials() {
                             project={selectedProject}
                         />
                     ) : (
-                        <div className="flex min-h-[500px] flex-col items-center justify-center p-8 text-center">
-                            <FileSpreadsheet
-                                size={48}
-                                strokeWidth={1.4}
-                                className="mb-4 text-muted-foreground/50"
-                            />
-
-                            <h2 className="font-semibold">
-                                No project selected
-                            </h2>
-
-                            <p className="mt-2 text-sm text-muted-foreground">
-                                Select a project to review its BOM.
-                            </p>
-                        </div>
+                        <EmptyState className="min-h-[500px]" icon={FileSpreadsheet} title="No project selected" description="Select a project to review its BOM." />
                     )}
                 </section>
 
@@ -378,7 +338,7 @@ export default function BillOfMaterials() {
                         Material requirements, not warehouse inventory
                     </span>
                 </footer>
-            </main>
+            </PageContainer>
         </>
     );
 }
@@ -644,7 +604,7 @@ function BomWorkspace({
 
                             {/* MATERIAL SUMMARY */}
 
-                            <div className="grid grid-cols-3 gap-3">
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                 <Summary
                                     label="Total Materials"
                                     value={materials.length}
@@ -673,26 +633,7 @@ function BomWorkspace({
 
                             {/* MATERIAL SEARCH */}
 
-                            <div className="flex flex-wrap items-center gap-2">
-                                <div className="relative min-w-[180px] flex-1">
-                                    <Search
-                                        size={15}
-                                        className="absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-                                    />
-
-                                    <Input
-                                        placeholder="Search E-CODE or description..."
-                                        aria-label="Search BOM materials"
-                                        value={materialSearch}
-                                        onChange={(event) =>
-                                            setMaterialSearch(
-                                                event.target.value
-                                            )
-                                        }
-                                        className="pl-9"
-                                    />
-                                </div>
-
+                            <TableToolbar search={materialSearch} onSearchChange={setMaterialSearch} searchPlaceholder="Search E-CODE or description..." className="border-0 px-0 py-0" filters={ <>
                                 <select
                                     aria-label="Filter materials"
                                     value={materialFilter}
@@ -732,7 +673,7 @@ function BomWorkspace({
                                         Clear
                                     </Button>
                                 )}
-                            </div>
+                            </>} />
 
                             {/* MATERIALS TABLE */}
 
@@ -761,8 +702,8 @@ function BomWorkspace({
                                     />
 
                                     <p>
-                                        Official E-CODE verification
-                                        is pending. Quantities represent
+                                        Some material records are not marked
+                                        as verified. Quantities represent
                                         design requirements, not available
                                         warehouse stock.
                                     </p>
@@ -940,86 +881,24 @@ function BomWorkspace({
 // MATERIALS TABLE
 // ==========================================
 
-function MaterialsTable({
-    items,
-}: {
-    items: BomItem[];
-}) {
+function MaterialsTable({ items }: { items: BomItem[] }) {
     return (
         <div className="max-h-[480px] overflow-auto rounded-lg border">
-            <table className="w-full min-w-[500px] text-left text-xs">
-                <thead className="sticky top-0 z-10 border-b bg-muted">
-                    <tr>
-                        <th className="px-3 py-3 font-medium">
-                            E-CODE
-                        </th>
-
-                        <th className="px-3 py-3 font-medium">
-                            Description
-                        </th>
-
-                        <th className="px-3 py-3 text-right font-medium">
-                            QTY
-                        </th>
-
-                        <th className="px-3 py-3 font-medium">
-                            UNIT
-                        </th>
-                    </tr>
-                </thead>
-
-                <tbody className="divide-y">
-                    {items.length === 0 ? (
-                        <tr>
-                            <td
-                                colSpan={4}
-                                className="p-10 text-center text-muted-foreground"
-                            >
-                                No material records to display.
-                            </td>
-                        </tr>
-                    ) : (
-                        items.map((item) => (
-                            <tr
-                                key={item.id}
-                                className="hover:bg-muted/40"
-                            >
-                                <td className="whitespace-nowrap px-3 py-3">
-                                    <span
-                                        className={`font-mono ${
-                                            !item.material_code?.trim() ||
-                                            item.is_manual_pr
-                                                ? 'text-amber-600 dark:text-amber-400'
-                                                : ''
-                                        }`}
-                                    >
-                                        {item.material_code?.trim() ||
-                                            'Missing E-CODE'}
-                                    </span>
-
-                                    {item.is_manual_pr && (
-                                        <p className="mt-1 text-[10px] text-amber-600">
-                                            Manual procurement
-                                        </p>
-                                    )}
-                                </td>
-
-                                <td className="min-w-[180px] break-words px-3 py-3">
-                                    {item.description}
-                                </td>
-
-                                <td className="whitespace-nowrap px-3 py-3 text-right font-medium tabular-nums">
-                                    {formatQuantity(item.quantity)}
-                                </td>
-
-                                <td className="whitespace-nowrap px-3 py-3">
-                                    {item.unit}
-                                </td>
-                            </tr>
-                        ))
-                    )}
-                </tbody>
-            </table>
+            <Table className="min-w-[500px]">
+                <TableHeader className="sticky top-0 z-10 bg-muted">
+                    <TableRow><TableHead>E-CODE</TableHead><TableHead>Description</TableHead><TableHead className="text-right">QTY</TableHead><TableHead>UNIT</TableHead></TableRow>
+                </TableHeader>
+                <TableBody>
+                    {!items.length ? <TableRow><TableCell colSpan={4}><EmptyState compact title="No material records to display" /></TableCell></TableRow> : items.map(item => (
+                        <TableRow key={item.id}>
+                            <TableCell className="whitespace-nowrap"><span className={`font-mono ${!item.material_code?.trim() || item.is_manual_pr ? 'text-amber-700 dark:text-amber-400' : ''}`}>{item.material_code?.trim() || 'Missing E-CODE'}</span>{item.is_manual_pr && <p className="mt-1 text-[10px] text-amber-700 dark:text-amber-400">Manual procurement</p>}</TableCell>
+                            <TableCell className="min-w-[180px] break-words">{item.description}</TableCell>
+                            <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">{formatQuantity(item.quantity)}</TableCell>
+                            <TableCell className="whitespace-nowrap">{item.unit}</TableCell>
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
         </div>
     );
 }
@@ -1028,92 +907,15 @@ function MaterialsTable({
 // SUMMARY COMPONENT
 // ==========================================
 
-function Summary({
-    label,
-    value,
-    warning = false,
-}: {
-    label: string;
-    value: number;
-    warning?: boolean;
-}) {
-    return (
-        <div className="rounded-md border p-3">
-            <p className="text-[11px] text-muted-foreground">
-                {label}
-            </p>
-
-            <p
-                className={`mt-1 text-xl font-semibold tabular-nums ${
-                    warning && value > 0
-                        ? 'text-amber-600 dark:text-amber-400'
-                        : ''
-                }`}
-            >
-                {value}
-            </p>
-        </div>
-    );
+function Summary({ label, value, warning = false }: { label: string; value: number; warning?: boolean }) {
+    return <StatCard title={label} value={<span className={warning && value > 0 ? 'text-amber-700 dark:text-amber-400' : ''}>{value}</span>} />;
 }
 
-// ==========================================
-// READINESS STATUS
-// ==========================================
-
-function ReadinessStatus({
-    readiness,
-}: {
-    readiness: Readiness;
-}) {
-    const ready = readiness === 'ready';
-    const review = readiness === 'needs_review';
-
-    const Icon = ready
-        ? CheckCircle2
-        : review
-          ? AlertCircle
-          : Clock;
-
-    const label = ready
-        ? 'Ready for Requisition'
-        : review
-          ? 'Needs Review'
-          : 'Awaiting BOM';
-
-    return (
-        <span
-            className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-                ready
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-amber-600 dark:text-amber-400'
-            }`}
-        >
-            <Icon size={13} />
-            {label}
-        </span>
-    );
+function ReadinessStatus({ readiness }: { readiness: Readiness }) {
+    const label = readiness === 'ready' ? 'Ready for Requisition' : readiness === 'needs_review' ? 'Needs Review' : 'Awaiting BOM';
+    return <StatusBadge status={readiness} label={label} tone={readiness === 'ready' ? 'success' : 'warning'} />;
 }
 
-// ==========================================
-// REVISION STATUS
-// ==========================================
-
-function RevisionStatus({
-    status,
-}: {
-    status: string;
-}) {
-    const active = status === 'active';
-
-    return (
-        <span
-            className={`rounded-md border px-2 py-1 text-[10px] font-medium capitalize ${
-                active
-                    ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                    : 'border-border bg-muted text-muted-foreground'
-            }`}
-        >
-            {status}
-        </span>
-    );
+function RevisionStatus({ status }: { status: string }) {
+    return <StatusBadge status={status} tone={status === 'active' ? 'success' : 'neutral'} />;
 }

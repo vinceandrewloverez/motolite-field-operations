@@ -11,6 +11,14 @@ import {
     Activity,
 } from 'lucide-react';
 
+import { PageContainer } from '@/components/shared/page-container';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatCard } from '@/components/shared/stat-card';
+import { SectionCard } from '@/components/shared/section-card';
+import { EmptyState } from '@/components/shared/empty-state';
+import { StatusBadge } from '@/components/shared/status-badge';
+import { Badge } from '@/components/ui/badge';
+
 type Project = {
     id: number;
     project_code: string;
@@ -40,6 +48,7 @@ type DashboardProps = {
             role: string;
         };
     };
+    stats?: { totalProjects: number; uploadedBoms: number; uploadedPlans: number; pendingBoms: number; pendingPlans: number; completedDesigns: number; completionRate: number };
     projects?: Project[];
     recentDocuments?: RecentDocument[];
 };
@@ -47,26 +56,27 @@ type DashboardProps = {
 export default function DesignerDashboard() {
     const {
         auth,
+        stats,
         projects = [],
         recentDocuments = [],
     } = usePage<DashboardProps>().props;
 
     // DOCUMENTATION STATISTICS
 
-    const totalProjects = projects.length;
+    const totalProjects = stats?.totalProjects ?? projects.length;
 
-    const uploadedBoms = projects.filter(
+    const uploadedBoms = stats?.uploadedBoms ?? projects.filter(
         (project) => project.bom_uploaded
     ).length;
 
-    const uploadedPlans = projects.filter(
+    const uploadedPlans = stats?.uploadedPlans ?? projects.filter(
         (project) => project.plans_uploaded
     ).length;
 
-    const pendingBoms = totalProjects - uploadedBoms;
-    const pendingPlans = totalProjects - uploadedPlans;
+    const pendingBoms = stats?.pendingBoms ?? totalProjects - uploadedBoms;
+    const pendingPlans = stats?.pendingPlans ?? totalProjects - uploadedPlans;
 
-    const completedProjects = projects.filter(
+    const completedProjects = stats?.completedDesigns ?? projects.filter(
         (project) =>
             project.bom_uploaded &&
             project.plans_uploaded
@@ -83,7 +93,7 @@ export default function DesignerDashboard() {
             ? Math.round((value / totalProjects) * 100)
             : 0;
 
-    const completionRate = percentage(completedProjects);
+    const completionRate = stats?.completionRate ?? percentage(completedProjects);
 
     const circumference = 2 * Math.PI * 72;
 
@@ -126,66 +136,15 @@ export default function DesignerDashboard() {
         <>
             <Head title="Designer Dashboard" />
 
-            <main className="min-h-full space-y-6 bg-background p-4 text-foreground md:p-6">
-
-                {/* PAGE HEADER */}
-
-                <header className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-red-700 dark:text-red-400">
-                            Survey & Design
-                        </p>
-
-                        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-                            Design Overview
-                        </h1>
-
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            Welcome back, {auth.user.name}.
-                            Monitor your project documentation.
-                        </p>
-                    </div>
-
-                    <div className="flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-xs text-muted-foreground">
-                        <Activity size={14} />
-                        Designer Workspace
-                    </div>
-                </header>
-
-                {/* KPI CARDS */}
-
-                <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <PageContainer>
+                <PageHeader eyebrow="Survey & Design" title="Design Overview"
+                    description={`Welcome back, ${auth.user.name}. Monitor your project documentation.`}
+                    actions={<Badge variant="outline"><Activity className="size-3" /> Designer Workspace</Badge>}
+                />
+                <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     {kpis.map((item) => (
-                        <Link
-                            key={item.title}
-                            href={item.href}
-                            className="group rounded-lg border bg-card p-4 transition-colors hover:bg-accent/40"
-                        >
-                            <div className="flex items-center justify-between gap-2">
-                                <span className="text-xs font-medium text-muted-foreground">
-                                    {item.title}
-                                </span>
-
-                                <item.icon
-                                    size={18}
-                                    className={item.color}
-                                />
-                            </div>
-
-                            <div className="mt-3 flex items-end justify-between">
-                                <p className="text-3xl font-semibold tracking-tight tabular-nums">
-                                    {item.value}
-                                </p>
-
-                                <ArrowUpRight
-                                    size={15}
-                                    className="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
-                                />
-                            </div>
-
-                            <p className="mt-2 text-xs text-muted-foreground">
-                                {item.description}
-                            </p>
+                        <Link key={item.title} href={item.href} className="group rounded-lg focus-visible:outline-2 focus-visible:outline-ring">
+                            <StatCard title={item.title} value={item.value} description={item.description} icon={item.icon} className="h-full transition-colors group-hover:bg-accent/40" />
                         </Link>
                     ))}
                 </section>
@@ -196,17 +155,7 @@ export default function DesignerDashboard() {
 
                     {/* COMPLETION DONUT */}
 
-                    <div className="rounded-lg border bg-card p-5">
-                        <div>
-                            <h2 className="text-sm font-semibold">
-                                Documentation Completion
-                            </h2>
-
-                            <p className="mt-1 text-xs text-muted-foreground">
-                                Overall project documentation readiness
-                            </p>
-                        </div>
-
+                    <SectionCard title="Documentation Completion" description="Overall project documentation readiness">
                         <div className="flex flex-col items-center justify-center py-6">
                             <div className="relative h-48 w-48">
                                 <svg
@@ -233,6 +182,7 @@ export default function DesignerDashboard() {
                                         stroke="currentColor"
                                         strokeWidth="15"
                                         strokeLinecap="round"
+                                        opacity={completionRate === 0 ? 0 : 1}
                                         strokeDasharray={circumference}
                                         strokeDashoffset={
                                             circumference -
@@ -270,7 +220,7 @@ export default function DesignerDashboard() {
 
                         <div className="grid grid-cols-2 divide-x border-t pt-4">
                             <div className="text-center">
-                                <p className="text-xl font-semibold text-emerald-600">
+                                <p className="text-xl font-semibold text-emerald-600 dark:text-emerald-400">
                                     {completedProjects}
                                 </p>
 
@@ -280,7 +230,7 @@ export default function DesignerDashboard() {
                             </div>
 
                             <div className="text-center">
-                                <p className="text-xl font-semibold text-amber-600">
+                                <p className="text-xl font-semibold text-amber-600 dark:text-amber-400">
                                     {pendingProjects.length}
                                 </p>
 
@@ -289,20 +239,12 @@ export default function DesignerDashboard() {
                                 </p>
                             </div>
                         </div>
-                    </div>
+                    </SectionCard>
 
                     {/* DOCUMENT BREAKDOWN */}
 
-                    <div className="rounded-lg border bg-card p-5">
-                        <h2 className="text-sm font-semibold">
-                            Documentation Breakdown
-                        </h2>
-
-                        <p className="mt-1 text-xs text-muted-foreground">
-                            Upload progress by document type
-                        </p>
-
-                        <div className="mt-7 space-y-7">
+                    <SectionCard title="Documentation Breakdown" description="Upload progress by document type">
+                        <div className="space-y-7">
 
                             <DocumentProgress
                                 title="Bill of Materials"
@@ -333,7 +275,7 @@ export default function DesignerDashboard() {
                                 Pending
                             </div>
                         </div>
-                    </div>
+                    </SectionCard>
                 </section>
 
                 {/* WORKLOAD AND RECENT ACTIVITY */}
@@ -342,55 +284,11 @@ export default function DesignerDashboard() {
 
                     {/* ACTION REQUIRED */}
 
-                    <div className="overflow-hidden rounded-lg border bg-card">
-                        <div className="flex items-center justify-between gap-3 border-b p-4">
-                            <div>
-                                <h2 className="text-sm font-semibold">
-                                    Action Required
-                                </h2>
-
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                    Projects awaiting documentation
-                                </p>
-                            </div>
-
-                            <span className="rounded-md bg-muted px-2 py-1 text-xs font-medium">
-                                {pendingProjects.length} pending
-                            </span>
-                        </div>
-
+                    <SectionCard title="Action Required" description="Projects awaiting documentation" noPadding actions={<Badge variant="secondary">{pendingProjects.length} pending</Badge>}>
                         {totalProjects === 0 ? (
-                            <div className="flex flex-col items-center px-5 py-12 text-center">
-                                <FolderKanban
-                                    size={36}
-                                    className="mb-3 text-muted-foreground"
-                                />
-
-                                <p className="text-sm font-medium">
-                                    No registered projects
-                                </p>
-
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                    Projects will appear here once registered.
-                                </p>
-                            </div>
+                            <EmptyState icon={FolderKanban} title="No registered projects" description="Projects will appear here once registered." />
                         ) : pendingProjects.length === 0 ? (
-                            <div className="flex flex-col items-center px-5 py-12 text-center">
-                                <div className="mb-3 rounded-full bg-emerald-500/10 p-4">
-                                    <CheckCircle2
-                                        size={32}
-                                        className="text-emerald-600"
-                                    />
-                                </div>
-
-                                <p className="text-sm font-semibold">
-                                    You're all caught up
-                                </p>
-
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                    No pending BOM or drawing uploads.
-                                </p>
-                            </div>
+                            <EmptyState icon={CheckCircle2} title="You're all caught up" description="No pending BOM or drawing uploads." />
                         ) : (
                             <div className="divide-y">
                                 {pendingProjects
@@ -404,7 +302,7 @@ export default function DesignerDashboard() {
                                             <div className="rounded-md bg-amber-500/10 p-2">
                                                 <Clock
                                                     size={17}
-                                                    className="text-amber-600"
+                                                    className="text-amber-600 dark:text-amber-400"
                                                 />
                                             </div>
 
@@ -419,15 +317,11 @@ export default function DesignerDashboard() {
 
                                                 <div className="mt-2 flex flex-wrap gap-2">
                                                     {!project.bom_uploaded && (
-                                                        <span className="rounded bg-amber-500/10 px-2 py-1 text-[10px] font-medium text-amber-700 dark:text-amber-400">
-                                                            BOM Pending
-                                                        </span>
+                                                        <StatusBadge status="pending" label="BOM Pending" />
                                                     )}
 
                                                     {!project.plans_uploaded && (
-                                                        <span className="rounded bg-amber-500/10 px-2 py-1 text-[10px] font-medium text-amber-700 dark:text-amber-400">
-                                                            Drawings Pending
-                                                        </span>
+                                                        <StatusBadge status="pending" label="Drawings Pending" />
                                                     )}
                                                 </div>
                                             </div>
@@ -450,36 +344,13 @@ export default function DesignerDashboard() {
                                 <ArrowUpRight size={13} />
                             </Link>
                         </div>
-                    </div>
+                    </SectionCard>
 
                     {/* RECENT DOCUMENTATION */}
 
-                    <div className="overflow-hidden rounded-lg border bg-card">
-                        <div className="border-b p-4">
-                            <h2 className="text-sm font-semibold">
-                                Recent Documentation
-                            </h2>
-
-                            <p className="mt-1 text-xs text-muted-foreground">
-                                Latest uploaded files and revisions
-                            </p>
-                        </div>
-
+                    <SectionCard title="Recent Documentation" description="Latest uploaded files and revisions" noPadding>
                         {recentDocuments.length === 0 ? (
-                            <div className="flex flex-col items-center px-5 py-12 text-center">
-                                <FileText
-                                    size={32}
-                                    className="mb-3 text-muted-foreground"
-                                />
-
-                                <p className="text-sm font-medium">
-                                    No recent activity to display
-                                </p>
-
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                    Recent document records will appear here.
-                                </p>
-                            </div>
+                            <EmptyState icon={FileText} title="No recent activity to display" description="Recent document records will appear here." />
                         ) : (
                             <div className="divide-y">
                                 {recentDocuments
@@ -539,7 +410,7 @@ export default function DesignerDashboard() {
                                     })}
                             </div>
                         )}
-                    </div>
+                    </SectionCard>
                 </section>
 
                 {/* FOOTER */}
@@ -549,7 +420,7 @@ export default function DesignerDashboard() {
                     {' · '}
                     Designer Workspace
                 </footer>
-            </main>
+            </PageContainer>
         </>
     );
 }
