@@ -1,3 +1,7 @@
+import { PageContainer } from '@/components/shared/page-container';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatCard } from '@/components/shared/stat-card';
+import { Card } from '@/components/ui/card';
 
 import { Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
@@ -182,8 +186,8 @@ const quickActions = [
         description: 'Submit completion documentation',
         icon: ClipboardCheck,
         href: '/foreman/site-acceptance',
-        color: 'text-red-700 dark:text-red-400',
-        background: 'bg-red-500/10',
+        color: 'text-muted-foreground',
+        background: 'bg-muted',
     },
 ];
 
@@ -289,26 +293,13 @@ export default function ForemanDashboard() {
         <>
             <Head title="Foreman Dashboard" />
 
-            <main className="min-h-full min-w-0 space-y-5 bg-background p-4 text-foreground md:p-6">
+            <PageContainer>
 
                 {/* PAGE HEADER */}
 
                 <header className="flex flex-wrap items-center justify-between gap-3">
 
-                    <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-red-700 dark:text-red-400">
-                            Field Operations
-                        </p>
-
-                        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-                            Foreman Dashboard
-                        </h1>
-
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            Monitor deployments, workforce attendance,
-                            and daily site operations.
-                        </p>
-                    </div>
+                    <PageHeader eyebrow="Field Operations" title="Foreman Dashboard" description="Monitor deployments, workforce attendance, and daily site operations." />
 
                     <div className="flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-xs text-muted-foreground">
                         <CalendarDays size={15} />
@@ -326,14 +317,14 @@ export default function ForemanDashboard() {
 
                 {/* PROJECT SELECTOR */}
 
-                <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
+                <Card className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4 gap-0 shadow-none">
 
                     <div className="flex items-center gap-3">
 
-                        <div className="rounded-md bg-red-500/10 p-2.5">
+                        <div className="rounded-md bg-muted p-2.5">
                             <HardHat
                                 size={20}
-                                className="text-red-700 dark:text-red-400"
+                                className="text-muted-foreground"
                             />
                         </div>
 
@@ -369,40 +360,14 @@ export default function ForemanDashboard() {
                         ))}
                     </select>
 
-                </section>
+                </Card>
 
                 {/* STATISTICS */}
 
                 <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
 
                     {statistics.map(stat => (
-                        <div
-                            key={stat.label}
-                            className="min-w-0 rounded-lg border bg-card p-4"
-                        >
-
-                            <div className="flex items-center justify-between gap-2">
-
-                                <p className="text-xs text-muted-foreground">
-                                    {stat.label}
-                                </p>
-
-                                <stat.icon
-                                    size={17}
-                                    className={`shrink-0 ${stat.color}`}
-                                />
-
-                            </div>
-
-                            <p className={`mt-2 text-2xl font-semibold tabular-nums ${stat.color}`}>
-                                {stat.value}
-                            </p>
-
-                            <p className="mt-1 text-[11px] text-muted-foreground">
-                                {stat.description}
-                            </p>
-
-                        </div>
+                        <StatCard key={stat.label} title={stat.label} value={stat.value} icon={stat.icon} description={stat.description} />
                     ))}
 
                 </section>
@@ -413,7 +378,7 @@ export default function ForemanDashboard() {
 
                     {/* CURRENT DEPLOYMENT */}
 
-                    <section className="min-w-0 rounded-lg border bg-card">
+                    <Card className="min-w-0 rounded-lg border bg-card gap-0 py-0 shadow-none">
 
                         <div className="flex items-center justify-between gap-3 border-b p-4">
 
@@ -503,7 +468,7 @@ export default function ForemanDashboard() {
                                     className="h-2 overflow-hidden rounded-full bg-muted"
                                 >
                                     <div
-                                        className="h-full rounded-full bg-red-700 transition-all"
+                                        className="h-full rounded-full bg-primary transition-all"
                                         style={{
                                             width: `${project.progress}%`,
                                         }}
@@ -525,11 +490,11 @@ export default function ForemanDashboard() {
 
                         </div>
 
-                    </section>
+                    </Card>
 
                     {/* DAILY OPERATIONAL CHECKLIST */}
 
-                    <section className="min-w-0 rounded-lg border bg-card">
+                    <Card className="min-w-0 rounded-lg border bg-card gap-0 py-0 shadow-none">
 
                         <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
 
@@ -623,13 +588,13 @@ export default function ForemanDashboard() {
 
                         </div>
 
-                    </section>
+                    </Card>
 
                 </div>
 
                 {/* QUICK ACTIONS */}
 
-                <section className="min-w-0 rounded-lg border bg-card">
+                <Card className="min-w-0 rounded-lg border bg-card gap-0 py-0 shadow-none">
 
                     <div className="border-b p-4">
 
@@ -683,11 +648,11 @@ export default function ForemanDashboard() {
 
                     </div>
 
-                </section>
+                </Card>
 
                 {/* WORKFORCE ATTENDANCE */}
 
-                <section className="min-w-0 overflow-hidden rounded-lg border bg-card">
+                <Card className="min-w-0 overflow-hidden rounded-lg border bg-card gap-0 py-0 shadow-none">
 
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
 
@@ -885,7 +850,7 @@ export default function ForemanDashboard() {
 
                         <Link
                             href="/foreman/qr-attendance"
-                            className="flex items-center gap-1.5 text-xs font-medium text-red-700 hover:underline dark:text-red-400"
+                            className="flex items-center gap-1.5 text-xs font-medium text-foreground hover:underline"
                         >
                             View Attendance
                             <ArrowRight size={13} />
@@ -893,11 +858,11 @@ export default function ForemanDashboard() {
 
                     </div>
 
-                </section>
+                </Card>
 
                 {/* ASSIGNED PROJECTS OVERVIEW */}
 
-                <section className="min-w-0 overflow-hidden rounded-lg border bg-card">
+                <Card className="min-w-0 overflow-hidden rounded-lg border bg-card gap-0 py-0 shadow-none">
 
                     <div className="flex items-center justify-between gap-3 border-b p-4">
 
@@ -989,9 +954,9 @@ export default function ForemanDashboard() {
 
                     </div>
 
-                </section>
+                </Card>
 
-            </main>
+            </PageContainer>
         </>
     );
 }
