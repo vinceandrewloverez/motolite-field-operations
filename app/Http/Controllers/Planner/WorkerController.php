@@ -6,8 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Worker;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -26,9 +26,13 @@ class WorkerController extends Controller
         $status = $validated['status'] ?? 'all';
         $perPage = $validated['per_page'] ?? 25;
         $query = Worker::query()->withCount('deployments');
-        if ($search !== '') $query->search($search);
+        if ($search !== '') {
+            $query->search($search);
+        }
         foreach (['position', 'company'] as $field) {
-            if (!empty($validated[$field])) $query->where($field, $validated[$field]);
+            if (! empty($validated[$field])) {
+                $query->where($field, $validated[$field]);
+            }
         }
         match ($status) {
             'active' => $query->active(),
@@ -41,6 +45,7 @@ class WorkerController extends Controller
                 return [...$worker->toArray(),
                     'qr_token' => $worker->is_active ? $worker->qr_token : null];
             });
+
         return Inertia::render('planner/workers', [
             'workers' => $workers,
             'statistics' => [
@@ -62,6 +67,7 @@ class WorkerController extends Controller
             $worker = Worker::create([...$validated, 'worker_code' => 'WRK-'.Str::ulid(), 'is_active' => true]);
             $worker->update(['worker_code' => sprintf('WRK-%06d', $worker->id)]);
         });
+
         return back()->with('success', 'Worker registered successfully.');
     }
 
@@ -76,7 +82,10 @@ class WorkerController extends Controller
         $old = $worker->photo_path;
         $validated = $this->withPhoto($request, $validated);
         $worker->update($validated);
-        if (isset($validated['photo_path']) && $old) Storage::disk('public')->delete($old);
+        if (isset($validated['photo_path']) && $old) {
+            Storage::disk('public')->delete($old);
+        }
+
         return back()->with('success', 'Worker information updated.');
     }
 
@@ -90,12 +99,14 @@ class WorkerController extends Controller
             }
             $worker->update(['is_active' => false]);
         });
+
         return back()->with('success', 'Worker deactivated successfully.');
     }
 
     public function reactivate(Worker $worker)
     {
         $worker->update(['is_active' => true]);
+
         return back()->with('success', 'Worker reactivated successfully.');
     }
 
@@ -110,6 +121,7 @@ class WorkerController extends Controller
         if ($request->hasFile('photo')) {
             $data['photo_path'] = $request->file('photo')->store('worker-photos', 'public');
         }
+
         return $data;
     }
 

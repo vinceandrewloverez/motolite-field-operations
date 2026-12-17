@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -141,8 +141,8 @@ class ProjectBomItem extends Model
 
     public function requiresMaterialReview(): bool
     {
-        return !$this->is_verified
-            && !$this->is_manual_pr;
+        return ! $this->is_verified
+            && ! $this->is_manual_pr;
     }
 
     public function hasMaterialMaster(): bool

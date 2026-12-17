@@ -61,156 +61,7 @@ type Movement = {
     } | null;
 };
 
-// ==========================================
-// FRONTEND PREVIEW DATA
-// ==========================================
-
-const movements: Movement[] = [
-    {
-        id: 1,
-        movement_code: 'SM-2026-001',
-        movement_type: 'stock_in',
-        movement_label: 'Stock In',
-        material_code: 'MAT-001',
-        material_description: 'Solar Panel 550W',
-        unit: 'PCS',
-        quantity: '50',
-        on_hand_before: '100',
-        on_hand_after: '150',
-        reserved_before: '20',
-        reserved_after: '20',
-        available_before: '80',
-        available_after: '130',
-        reference_number: 'DR-2026-001',
-        project: null,
-        remarks: 'Supplier delivery received.',
-        performed_at: '2026-12-09T08:30:00+08:00',
-        performer: {
-            id: 1,
-            name: 'Paul Ramos',
-        },
-    },
-    {
-        id: 2,
-        movement_code: 'SM-2026-002',
-        movement_type: 'reservation',
-        movement_label: 'Reservation',
-        material_code: 'MAT-002',
-        material_description: 'Solar DC Cable',
-        unit: 'M',
-        quantity: '100',
-        on_hand_before: '500',
-        on_hand_after: '500',
-        reserved_before: '0',
-        reserved_after: '100',
-        available_before: '500',
-        available_after: '400',
-        reference_number: 'MR-2026-001',
-        project: 'KFC Bay Laguna',
-        remarks: 'Materials reserved for approved requisition.',
-        performed_at: '2026-12-09T09:00:00+08:00',
-        performer: {
-            id: 1,
-            name: 'Paul Ramos',
-        },
-    },
-    {
-        id: 3,
-        movement_code: 'SM-2026-003',
-        movement_type: 'release',
-        movement_label: 'Release',
-        material_code: 'MAT-002',
-        material_description: 'Solar DC Cable',
-        unit: 'M',
-        quantity: '100',
-        on_hand_before: '500',
-        on_hand_after: '400',
-        reserved_before: '100',
-        reserved_after: '0',
-        available_before: '400',
-        available_after: '400',
-        reference_number: 'MA-2026-001',
-        project: 'KFC Bay Laguna',
-        remarks: 'Allocated materials released for deployment.',
-        performed_at: '2026-12-09T09:30:00+08:00',
-        performer: {
-            id: 1,
-            name: 'Paul Ramos',
-        },
-    },
-    {
-        id: 4,
-        movement_code: 'SM-2026-004',
-        movement_type: 'adjustment',
-        movement_label: 'Adjustment',
-        material_code: 'MAT-003',
-        material_description: 'MC4 Connector',
-        unit: 'PCS',
-        quantity: '5',
-        on_hand_before: '80',
-        on_hand_after: '75',
-        reserved_before: '10',
-        reserved_after: '10',
-        available_before: '70',
-        available_after: '65',
-        reference_number: 'ADJ-2026-001',
-        project: null,
-        remarks: 'Physical inventory count correction.',
-        performed_at: '2026-12-09T10:00:00+08:00',
-        performer: {
-            id: 1,
-            name: 'Paul Ramos',
-        },
-    },
-    {
-        id: 5,
-        movement_code: 'SM-2026-005',
-        movement_type: 'stock_out',
-        movement_label: 'Stock Out',
-        material_code: 'MAT-004',
-        material_description: 'Mounting Rail',
-        unit: 'PCS',
-        quantity: '20',
-        on_hand_before: '100',
-        on_hand_after: '80',
-        reserved_before: '0',
-        reserved_after: '0',
-        available_before: '100',
-        available_after: '80',
-        reference_number: 'SO-2026-001',
-        project: 'KFC Marisol',
-        remarks: 'Direct material issuance.',
-        performed_at: '2026-12-09T10:15:00+08:00',
-        performer: {
-            id: 1,
-            name: 'Paul Ramos',
-        },
-    },
-    {
-        id: 6,
-        movement_code: 'SM-2026-006',
-        movement_type: 'return',
-        movement_label: 'Return',
-        material_code: 'MAT-001',
-        material_description: 'Solar Panel 550W',
-        unit: 'PCS',
-        quantity: '5',
-        on_hand_before: '150',
-        on_hand_after: '155',
-        reserved_before: '20',
-        reserved_after: '20',
-        available_before: '130',
-        available_after: '135',
-        reference_number: 'RT-2026-001',
-        project: 'KFC Gil Fernando',
-        remarks: 'Unused materials returned to warehouse.',
-        performed_at: '2026-12-09T10:30:00+08:00',
-        performer: {
-            id: 1,
-            name: 'Paul Ramos',
-        },
-    },
-];
+type Props = { movements: Movement[] };
 
 // ==========================================
 // CONFIGURATION
@@ -297,7 +148,7 @@ function getDateKey(value: string) {
 // STOCK MOVEMENTS PAGE
 // ==========================================
 
-export default function WarehousemanStockMovements() {
+export default function WarehousemanStockMovements({ movements = [] }: Props) {
     const [search, setSearch] = useState('');
     const [movementType, setMovementType] = useState('all');
     const [dateFrom, setDateFrom] = useState('');
@@ -382,7 +233,7 @@ export default function WarehousemanStockMovements() {
                     new Date(b.performed_at).getTime() -
                     new Date(a.performed_at).getTime()
             );
-    }, [search, movementType, dateFrom, dateTo]);
+    }, [movements, search, movementType, dateFrom, dateTo]);
 
     const lastPage = Math.max(
         1,
@@ -425,13 +276,6 @@ export default function WarehousemanStockMovements() {
                 <PageHeader eyebrow="Warehouse Inventory" title="Stock Movements" description="Monitor warehouse inventory transactions and material movement history." actions={<> <span className="rounded-md border bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground">
                         Transaction History
                     </span> </>} />
-
-                {/* PREVIEW NOTICE */}
-
-                <div className="rounded-md border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs text-amber-700 dark:text-amber-400">
-                    Frontend preview — displayed transactions
-                    are sample records.
-                </div>
 
                 {/* STATISTICS */}
 

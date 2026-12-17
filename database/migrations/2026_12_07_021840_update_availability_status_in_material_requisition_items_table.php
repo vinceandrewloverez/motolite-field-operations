@@ -31,7 +31,7 @@ return new class extends Migration
         ])->exists();
 
         if ($hasNewStatuses) {
-            throw new \RuntimeException(
+            throw new RuntimeException(
                 'Resolve existing review and allocation statuses before rolling back.'
             );
         }

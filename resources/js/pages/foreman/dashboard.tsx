@@ -3,7 +3,7 @@ import { PageHeader } from '@/components/shared/page-header';
 import { StatCard } from '@/components/shared/stat-card';
 import { Card } from '@/components/ui/card';
 
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
 import {
@@ -11,7 +11,6 @@ import {
     Users,
     ClipboardList,
     ShieldCheck,
-    QrCode,
     CloudSun,
     ClipboardCheck,
     ArrowRight,
@@ -31,7 +30,7 @@ import { Button } from '@/components/ui/button';
 // TYPES
 // ==========================================
 
-type TaskStatus = 'completed' | 'partial' | 'pending';
+type TaskStatus = 'completed' | 'partial' | 'pending' | 'overdue' | 'unavailable';
 
 type DailyTask = {
     title: string;
@@ -53,7 +52,10 @@ type Project = {
     workers: number;
     present: number;
     timeOut: number;
-    pendingReports: number;
+    pendingReports: number | null;
+    overdue: number;
+    scheduledToday: boolean;
+    attendance: AttendanceRecord[];
     tasks: DailyTask[];
 };
 
@@ -61,94 +63,10 @@ type Project = {
 // FRONTEND PREVIEW DATA
 // ==========================================
 
-const projects: Project[] = [
-    {
-        id: 1,
-        code: 'PRJ-2026-001',
-        name: 'KFC Bay Laguna',
-        location: 'Bay, Laguna',
-        team: 'Team A',
-        status: 'In Progress',
-        startDate: '2026-12-05',
-        targetDate: '2026-12-15',
-        progress: 65,
-        workers: 10,
-        present: 8,
-        timeOut: 0,
-        pendingReports: 1,
-        tasks: [
-            {
-                title: 'Worker Time-In',
-                description: '8 of 10 workers recorded',
-                status: 'partial',
-                href: '/foreman/qr-attendance',
-            },
-            {
-                title: 'Toolbox Talk',
-                description: 'Safety briefing completed at 8:15 AM',
-                status: 'completed',
-                href: '/foreman/toolbox-talk',
-            },
-            {
-                title: 'Service Report',
-                description: 'Daily service report awaiting submission',
-                status: 'pending',
-                href: '/foreman/service-reports',
-            },
-            {
-                title: 'Weather Log',
-                description: 'Weather conditions not yet recorded',
-                status: 'pending',
-                href: '/foreman/weather-logs',
-            },
-            {
-                title: 'Worker Time-Out',
-                description: 'Record attendance at the end of shift',
-                status: 'pending',
-                href: '/foreman/qr-attendance',
-            },
-        ],
-    },
-    {
-        id: 2,
-        code: 'PRJ-2026-002',
-        name: 'KFC Marisol',
-        location: 'Angeles City, Pampanga',
-        team: 'Team B',
-        status: 'Scheduled',
-        startDate: '2026-12-16',
-        targetDate: '2026-12-22',
-        progress: 0,
-        workers: 6,
-        present: 0,
-        timeOut: 0,
-        pendingReports: 0,
-        tasks: [],
-    },
-];
-
-const attendance = [
-    { id: 1, name: 'Juan Dela Cruz', role: 'Installer', timeIn: '7:45 AM' },
-    { id: 2, name: 'Mark Santos', role: 'Electrician', timeIn: '7:48 AM' },
-    { id: 3, name: 'John Reyes', role: 'Installer', timeIn: '7:50 AM' },
-    { id: 4, name: 'Michael Garcia', role: 'Technician', timeIn: '7:52 AM' },
-    { id: 5, name: 'Daniel Mendoza', role: 'Installer', timeIn: '7:55 AM' },
-    { id: 6, name: 'Joseph Cruz', role: 'Installer', timeIn: '7:56 AM' },
-    { id: 7, name: 'Carlo Ramos', role: 'Technician', timeIn: '7:58 AM' },
-    { id: 8, name: 'James Flores', role: 'Installer', timeIn: '8:00 AM' },
-    { id: 9, name: 'Patrick Lim', role: 'Installer', timeIn: null },
-    { id: 10, name: 'Anthony Torres', role: 'Electrician', timeIn: null },
-];
+type AttendanceRecord = { id: number; name: string; role: string; timeIn: string | null; timeOut: string | null; status: string };
+type DashboardProps = { projects?: Project[]; today?: string };
 
 const quickActions = [
-    {
-        title: 'QR Attendance',
-        description: 'Record worker time-in and time-out',
-        icon: QrCode,
-        href: '/foreman/qr-attendance',
-        color: 'text-blue-600 dark:text-blue-400',
-        background: 'bg-blue-500/10',
-    },
     {
         title: 'Toolbox Talk',
         description: 'Record daily safety briefings',
@@ -177,7 +95,7 @@ const quickActions = [
         title: 'Assigned Projects',
         description: 'Review deployment and team details',
         icon: FolderKanban,
-        href: '/foreman/assigned-projects',
+        href: '/foreman/projects',
         color: 'text-slate-600 dark:text-slate-400',
         background: 'bg-slate-500/10',
     },
@@ -196,6 +114,7 @@ const quickActions = [
 // ==========================================
 
 function formatDate(value: string) {
+    if (!value) return 'Not scheduled';
     return new Date(`${value}T00:00:00+08:00`).toLocaleDateString(
         'en-PH',
         {
@@ -212,14 +131,14 @@ function formatDate(value: string) {
 // ==========================================
 
 export default function ForemanDashboard() {
-    const [selectedProjectId, setSelectedProjectId] =
-        useState(projects[0].id);
+    const { projects = [], today: serverToday } = usePage<DashboardProps>().props;
+    const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
 
     const project =
         projects.find(item => item.id === selectedProjectId) ??
         projects[0];
 
-    const today = new Date().toLocaleDateString('en-PH', {
+    const today = (serverToday ? new Date(`${serverToday}T00:00:00+08:00`) : new Date()).toLocaleDateString('en-PH', {
         weekday: 'long',
         month: 'long',
         day: 'numeric',
@@ -227,6 +146,8 @@ export default function ForemanDashboard() {
         timeZone: 'Asia/Manila',
     });
 
+    if (!project) return <><Head title="Foreman Dashboard"/><PageContainer><PageHeader eyebrow="Field Operations" title="Foreman Dashboard" description="Monitor deployments and daily site operations."/><Card className="p-6"><p className="font-medium">No deployment data available</p><p className="text-sm text-muted-foreground">No assignments were returned, or the dashboard backend is not connected yet.</p><Button asChild variant="outline"><Link href="/foreman/toolbox-talk">Open Toolbox Talk</Link></Button></Card></PageContainer></>;
+    const toolboxUrl = `/foreman/toolbox-talk?deployment=${project.id}`;
     const activeProjects = projects.filter(
         item => item.status === 'In Progress'
     ).length;
@@ -246,7 +167,7 @@ export default function ForemanDashboard() {
     );
 
     const projectAttendance =
-        project.id === 1 ? attendance : [];
+        project.attendance ?? [];
 
     const statistics = [
         {
@@ -267,17 +188,17 @@ export default function ForemanDashboard() {
             color: 'text-emerald-600 dark:text-emerald-400',
         },
         {
-            label: 'Pending Reports',
-            value: project.pendingReports,
-            description: 'Awaiting submission',
+            label: 'Overdue Briefings',
+            value: project.overdue,
+            description: 'Past scheduled dates without submission',
             icon: ClipboardList,
             color: 'text-amber-600 dark:text-amber-400',
         },
         {
             label: 'Toolbox Talk',
             value:
-                project.status === 'Scheduled'
-                    ? 'Upcoming'
+                !project.scheduledToday
+                    ? 'Not due today'
                     : toolboxCompleted
                       ? 'Completed'
                       : 'Pending',
@@ -308,13 +229,6 @@ export default function ForemanDashboard() {
 
                 </header>
 
-                {/* PREVIEW NOTICE */}
-
-                <div className="rounded-md border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs text-amber-700 dark:text-amber-400">
-                    Frontend preview — project, attendance,
-                    and operational records are sample data.
-                </div>
-
                 {/* PROJECT SELECTOR */}
 
                 <Card className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4 gap-0 shadow-none">
@@ -342,13 +256,13 @@ export default function ForemanDashboard() {
 
                     <select
                         aria-label="Select assigned project"
-                        value={selectedProjectId}
+                        value={project.id}
                         onChange={event =>
                             setSelectedProjectId(
                                 Number(event.target.value)
                             )
                         }
-                        className="h-9 min-w-[220px] max-w-full rounded-md border border-input bg-background px-3 text-xs"
+                        className="h-9 w-full sm:w-auto max-w-full rounded-md border border-input bg-background px-3 text-xs"
                     >
                         {projects.map(item => (
                             <option
@@ -482,7 +396,7 @@ export default function ForemanDashboard() {
                                 variant="outline"
                                 className="w-full"
                             >
-                                <Link href="/foreman/assigned-projects">
+                                <Link href="/foreman/projects">
                                     View Assigned Projects
                                     <ArrowRight size={15} />
                                 </Link>
@@ -523,7 +437,7 @@ export default function ForemanDashboard() {
                             {project.tasks.map(task => (
                                 <Link
                                     key={task.title}
-                                    href={task.href}
+                                    href={task.title === 'Toolbox Talk' ? toolboxUrl : task.href}
                                     className="flex items-center gap-3 p-4 transition-colors hover:bg-muted/30"
                                 >
 
@@ -532,7 +446,7 @@ export default function ForemanDashboard() {
                                             size={19}
                                             className="shrink-0 text-emerald-600 dark:text-emerald-400"
                                         />
-                                    ) : task.status === 'partial' ? (
+                                    ) : task.status === 'overdue' ? <AlertCircle size={19} className="shrink-0 text-red-600" /> : task.status === 'partial' ? (
                                         <AlertCircle
                                             size={19}
                                             className="shrink-0 text-amber-600 dark:text-amber-400"
@@ -613,7 +527,7 @@ export default function ForemanDashboard() {
                         {quickActions.map(action => (
                             <Link
                                 key={action.title}
-                                href={action.href}
+                                href={action.title === 'Toolbox Talk' ? toolboxUrl : action.href}
                                 className="flex min-w-0 items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/40"
                             >
 
@@ -674,9 +588,9 @@ export default function ForemanDashboard() {
 
                         <Button asChild size="sm">
 
-                            <Link href="/foreman/qr-attendance">
-                                <QrCode size={15} />
-                                QR Attendance
+                            <Link href={toolboxUrl}>
+                                <ShieldCheck size={15} />
+                                Toolbox Talk Attendance
                             </Link>
 
                         </Button>
@@ -694,13 +608,13 @@ export default function ForemanDashboard() {
                         />
 
                         <AttendanceSummary
-                            label="Timed In"
+                            label="Present / Late"
                             value={project.present}
                             color="text-emerald-600 dark:text-emerald-400"
                         />
 
                         <AttendanceSummary
-                            label="Not Timed In"
+                            label="Other / Unmarked"
                             value={project.workers - project.present}
                             color="text-amber-600 dark:text-amber-400"
                         />
@@ -789,7 +703,7 @@ export default function ForemanDashboard() {
                                         </td>
 
                                         <td className="px-4 py-3 text-xs text-muted-foreground">
-                                            —
+                                            {worker.timeOut ?? "—"}
                                         </td>
 
                                         <td className="whitespace-nowrap px-4 py-3">
@@ -829,7 +743,7 @@ export default function ForemanDashboard() {
 
                                             <p className="mt-1 text-xs text-muted-foreground">
                                                 Attendance will appear
-                                                once workers begin scanning.
+                                                after the daily Toolbox Talk is submitted.
                                             </p>
 
                                         </td>
@@ -849,7 +763,7 @@ export default function ForemanDashboard() {
                         </p>
 
                         <Link
-                            href="/foreman/qr-attendance"
+                            href={toolboxUrl}
                             className="flex items-center gap-1.5 text-xs font-medium text-foreground hover:underline"
                         >
                             View Attendance
@@ -879,7 +793,7 @@ export default function ForemanDashboard() {
                         </div>
 
                         <Button asChild variant="outline" size="sm">
-                            <Link href="/foreman/assigned-projects">
+                            <Link href="/foreman/projects">
                                 View All
                                 <ArrowRight size={14} />
                             </Link>
@@ -1017,12 +931,16 @@ function TaskBadge({ status }: { status: TaskStatus }) {
             'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400',
         pending:
             'border-border bg-muted text-muted-foreground',
+        overdue: 'border-red-500/20 bg-red-500/10 text-red-700',
+        unavailable: 'border-border bg-muted text-muted-foreground',
     };
 
     const labels: Record<TaskStatus, string> = {
         completed: 'Completed',
         partial: 'Partial',
         pending: 'Pending',
+        overdue: 'Overdue',
+        unavailable: 'Not connected',
     };
 
     return (

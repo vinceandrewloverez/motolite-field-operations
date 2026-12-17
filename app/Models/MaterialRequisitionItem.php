@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -147,8 +147,8 @@ class MaterialRequisitionItem extends Model
 
     public function requiresMaterialReview(): bool
     {
-        return !$this->is_verified
-            && !$this->is_manual_pr;
+        return ! $this->is_verified
+            && ! $this->is_manual_pr;
     }
 
     public function isAvailabilityChecked(): bool
@@ -194,7 +194,7 @@ class MaterialRequisitionItem extends Model
 
     public function shortageQuantity(): ?float
     {
-        if (!$this->isAvailabilityChecked()) {
+        if (! $this->isAvailabilityChecked()) {
             return null;
         }
 
@@ -239,15 +239,14 @@ class MaterialRequisitionItem extends Model
     }
 
     // ==========================================
-// MATERIAL ALLOCATIONS
-// ==========================================
+    // MATERIAL ALLOCATIONS
+    // ==========================================
 
-public function allocations(): HasMany
-{
-    return $this->hasMany(
-        MaterialAllocation::class,
-        'material_requisition_item_id'
-    );
-}
-
+    public function allocations(): HasMany
+    {
+        return $this->hasMany(
+            MaterialAllocation::class,
+            'material_requisition_item_id'
+        );
+    }
 }

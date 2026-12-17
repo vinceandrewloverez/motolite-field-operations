@@ -99,17 +99,13 @@ class MaterialController extends Controller
             return [
                 ...$material->toArray(),
 
-                'status_label' =>
-                    $material->status_label,
+                'status_label' => $material->status_label,
 
-                'category' =>
-                    $material->category,
+                'category' => $material->category,
 
-                'has_inventory' =>
-                    (bool) $material->inventory_exists,
+                'has_inventory' => (bool) $material->inventory_exists,
 
-                'has_requisitions' =>
-                    (bool) $material->requisition_items_exists,
+                'has_requisitions' => (bool) $material->requisition_items_exists,
             ];
         });
 
@@ -126,8 +122,7 @@ class MaterialController extends Controller
 
             'verified' => Material::verified()->count(),
 
-            'requires_review' =>
-                Material::requiresReview()->count(),
+            'requires_review' => Material::requiresReview()->count(),
         ];
 
         // ======================================
@@ -191,34 +186,26 @@ class MaterialController extends Controller
             'material' => [
                 ...$material->toArray(),
 
-                'status_label' =>
-                    $material->status_label,
+                'status_label' => $material->status_label,
 
-                'category' =>
-                    $material->category,
+                'category' => $material->category,
             ],
 
             'permissions' => [
                 'can_edit' => true,
 
-                'can_edit_code' =>
-                    empty($blockers),
+                'can_edit_code' => empty($blockers),
 
-                'can_edit_unit' =>
-                    empty($blockers),
+                'can_edit_unit' => empty($blockers),
 
-                'can_delete' =>
-                    empty($blockers),
+                'can_delete' => empty($blockers),
 
-                'can_deactivate' =>
-                    $material->is_active
-                    && !$this->hasReservedStock($material),
+                'can_deactivate' => $material->is_active
+                    && ! $this->hasReservedStock($material),
 
-                'can_reactivate' =>
-                    !$material->is_active,
+                'can_reactivate' => ! $material->is_active,
 
-                'can_verify' =>
-                    $material->is_active
+                'can_verify' => $material->is_active
                     && $material->requires_review,
             ],
 
@@ -236,35 +223,27 @@ class MaterialController extends Controller
 
         DB::transaction(function () use ($validated) {
             Material::create([
-                'material_code' =>
-                    $validated['material_code'],
+                'material_code' => $validated['material_code'],
 
-                'description' =>
-                    $validated['description'],
+                'description' => $validated['description'],
 
-                'material_type' =>
-                    $validated['material_type'] ?? null,
+                'material_type' => $validated['material_type'] ?? null,
 
-                'material_group' =>
-                    $validated['material_group'] ?? null,
+                'material_group' => $validated['material_group'] ?? null,
 
-                'material_group_description' =>
-                    $validated['material_group_description']
+                'material_group_description' => $validated['material_group_description']
                     ?? null,
 
-                'unit' =>
-                    $validated['unit'],
+                'unit' => $validated['unit'],
 
-                'is_active' =>
-                    $validated['is_active'],
+                'is_active' => $validated['is_active'],
 
                 // Newly registered materials require
                 // verification before allocation.
 
                 'requires_review' => true,
 
-                'review_reason' =>
-                    $validated['review_reason']
+                'review_reason' => $validated['review_reason']
                     ?? 'Newly registered material requires verification.',
 
                 'source' => 'MANUAL',
@@ -322,11 +301,10 @@ class MaterialController extends Controller
 
             if (
                 ($codeChanged || $unitChanged)
-                && !$material->canDelete()
+                && ! $material->canDelete()
             ) {
                 throw ValidationException::withMessages([
-                    'material_code' =>
-                        'Material code and unit cannot be changed '
+                    'material_code' => 'Material code and unit cannot be changed '
                         .'because this material is already '
                         .'referenced by existing records.',
                 ]);
@@ -337,7 +315,7 @@ class MaterialController extends Controller
             // ==================================
 
             if (
-                !$validated['is_active']
+                ! $validated['is_active']
                 && $inventory
                 && bccomp(
                     $inventory->reserved_quantity,
@@ -346,8 +324,7 @@ class MaterialController extends Controller
                 ) > 0
             ) {
                 throw ValidationException::withMessages([
-                    'is_active' =>
-                        'This material has reserved stock '
+                    'is_active' => 'This material has reserved stock '
                         .'and cannot be deactivated.',
                 ]);
             }
@@ -384,33 +361,24 @@ class MaterialController extends Controller
             // ==================================
 
             $material->update([
-                'material_code' =>
-                    $validated['material_code'],
+                'material_code' => $validated['material_code'],
 
-                'description' =>
-                    $validated['description'],
+                'description' => $validated['description'],
 
-                'material_type' =>
-                    $validated['material_type'] ?? null,
+                'material_type' => $validated['material_type'] ?? null,
 
-                'material_group' =>
-                    $validated['material_group'] ?? null,
+                'material_group' => $validated['material_group'] ?? null,
 
-                'material_group_description' =>
-                    $validated['material_group_description']
+                'material_group_description' => $validated['material_group_description']
                     ?? null,
 
-                'unit' =>
-                    $validated['unit'],
+                'unit' => $validated['unit'],
 
-                'is_active' =>
-                    $validated['is_active'],
+                'is_active' => $validated['is_active'],
 
-                'requires_review' =>
-                    $requiresReview,
+                'requires_review' => $requiresReview,
 
-                'review_reason' =>
-                    $reviewReason,
+                'review_reason' => $reviewReason,
             ]);
         }, 3);
 
@@ -433,10 +401,9 @@ class MaterialController extends Controller
 
             $blockers = $material->deletionBlockers();
 
-            if (!empty($blockers)) {
+            if (! empty($blockers)) {
                 throw ValidationException::withMessages([
-                    'material' =>
-                        'This material cannot be deleted. '
+                    'material' => 'This material cannot be deleted. '
                         .implode(' ', $blockers)
                         .' Deactivate it instead.',
                 ]);
@@ -475,8 +442,7 @@ class MaterialController extends Controller
                 ) > 0
             ) {
                 throw ValidationException::withMessages([
-                    'material' =>
-                        'This material has reserved stock. '
+                    'material' => 'This material has reserved stock. '
                         .'Resolve existing reservations '
                         .'before deactivation.',
                 ]);
@@ -535,10 +501,9 @@ class MaterialController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($material->id);
 
-            if (!$material->is_active) {
+            if (! $material->is_active) {
                 throw ValidationException::withMessages([
-                    'material' =>
-                        'Inactive materials cannot be verified.',
+                    'material' => 'Inactive materials cannot be verified.',
                 ]);
             }
 
@@ -548,8 +513,7 @@ class MaterialController extends Controller
                 || trim($material->unit ?? '') === ''
             ) {
                 throw ValidationException::withMessages([
-                    'material' =>
-                        'Complete the required material '
+                    'material' => 'Complete the required material '
                         .'information before verification.',
                 ]);
             }

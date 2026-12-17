@@ -2,11 +2,10 @@
 
 namespace App\Http\Controllers\Designer;
 
-use App\Enums\ProjectStage;
 use App\Http\Controllers\Controller;
-use App\Models\ProjectStageLog;
 use App\Models\Project;
 use App\Models\ProjectDocument;
+use App\Models\ProjectStageLog;
 use App\Services\BomParserService;
 use App\Services\MaterialValidationService;
 use Illuminate\Http\Request;
@@ -33,7 +32,7 @@ class DocumentController extends Controller
             'items.*.source_row' => ['nullable', 'integer', 'min:0'],
         ]);
 
-        return response()->json(['items' => $validator->validateItems($validated['items'])]);
+        return response()->json(['items' => $validator->validateItems($validated['items'], true)]);
     }
 
     public function previewBom(
@@ -150,8 +149,12 @@ class DocumentController extends Controller
 
         DB::transaction(function () use (
             $document,
-            $validated
+            $validated,
+            $project,
+            $request
         ) {
+            $project = Project::query()->lockForUpdate()->findOrFail($project->id);
+            abort_if($project->isCompleted(), 403, 'Completed projects are read-only.');
             $lockedDocument = ProjectDocument::query()
                 ->lockForUpdate()
                 ->findOrFail($document->id);
@@ -161,7 +164,12 @@ class DocumentController extends Controller
             $lockedDocument->update([
                 'title' => $validated['title'],
                 'remarks' => $validated['remarks'] ?? null,
+                'review_status' => ProjectDocument::REVIEW_PENDING,
+                'reviewed_by' => null,
+                'reviewed_at' => null,
+                'review_remarks' => null,
             ]);
+            $this->invalidateHandover($project, $request->user()->id);
         });
 
         return back()->with(
@@ -210,7 +218,8 @@ class DocumentController extends Controller
             $validated
         ) {
             $project = Project::query()->lockForUpdate()->findOrFail($project->id);
-            $this->ensureBomUnlocked($project);
+            abort_if($project->isCompleted(), 403, 'Completed projects are read-only.');
+            $this->ensureBomUnlocked($project, $document);
 
             $previous = ProjectDocument::query()
                 ->lockForUpdate()
@@ -228,8 +237,7 @@ class DocumentController extends Controller
 
                 'title' => $previous->title,
 
-                'original_name' =>
-                    $previous->original_name,
+                'original_name' => $previous->original_name,
 
                 'file_path' => $previous->file_path,
 
@@ -237,8 +245,7 @@ class DocumentController extends Controller
 
                 'file_size' => $previous->file_size,
 
-                'remarks' =>
-                    $validated['remarks']
+                'remarks' => $validated['remarks']
                     ?? $previous->remarks,
 
                 'is_active' => true,
@@ -267,8 +274,7 @@ class DocumentController extends Controller
                 'is_active' => false,
                 'superseded_at' => now(),
             ]);
-
-            $this->syncBomStage($project, $request->user()->id);
+            $this->invalidateHandover($project, $request->user()->id);
         });
 
         return back()->with(
@@ -303,6 +309,7 @@ class DocumentController extends Controller
             $validated
         ) {
             $project = Project::query()->lockForUpdate()->findOrFail($project->id);
+            abort_if($project->isCompleted(), 403, 'Completed projects are read-only.');
 
             $lockedDocument = ProjectDocument::query()
                 ->lockForUpdate()
@@ -311,7 +318,7 @@ class DocumentController extends Controller
             $this->ensureEditable($lockedDocument);
 
             if ($lockedDocument->document_type === 'bom') {
-                $this->ensureBomUnlocked($project);
+                $this->ensureBomUnlocked($project, $lockedDocument);
             }
 
             $lockedDocument->update([
@@ -319,16 +326,11 @@ class DocumentController extends Controller
 
                 'archived_at' => now(),
 
-                'archived_by' =>
-                    $request->user()->id,
+                'archived_by' => $request->user()->id,
 
-                'archive_reason' =>
-                    $validated['archive_reason'] ?? null,
+                'archive_reason' => $validated['archive_reason'] ?? null,
             ]);
-
-            if ($lockedDocument->document_type === 'bom') {
-                $this->syncBomStage($project, $request->user()->id);
-            }
+            $this->invalidateHandover($project, $request->user()->id);
         });
 
         return back()->with(
@@ -356,7 +358,7 @@ class DocumentController extends Controller
         $rules = [
             'document_type' => [
                 'required',
-                Rule::in(['bom', 'plans_drawings']),
+                Rule::in(ProjectDocument::uploadableTypes()),
             ],
 
             'file' => [
@@ -367,7 +369,7 @@ class DocumentController extends Controller
                 Rule::when(
                     $isBom,
                     ['mimes:xlsx,xls,csv'],
-                    ['mimes:pdf,dwg,dxf,png,jpg,jpeg']
+                    ['mimes:pdf,dwg,dxf,png,jpg,jpeg,docx,xlsx,xls,csv']
                 ),
             ],
 
@@ -399,7 +401,7 @@ class DocumentController extends Controller
             );
 
             if (
-                !$preview ||
+                ! $preview ||
                 $preview['user_id'] !== $request->user()->id ||
                 $preview['expires_at'] < now()->timestamp ||
                 $preview['hash'] !== hash_file(
@@ -408,8 +410,7 @@ class DocumentController extends Controller
                 )
             ) {
                 throw ValidationException::withMessages([
-                    'file' =>
-                        'Please preview the BOM again before uploading.',
+                    'file' => 'Please preview the BOM again before uploading.',
                 ]);
             }
         }
@@ -421,7 +422,7 @@ class DocumentController extends Controller
             'local'
         );
 
-        if (!$path) {
+        if (! $path) {
             throw ValidationException::withMessages([
                 'file' => 'Unable to store the uploaded file.',
             ]);
@@ -439,9 +440,10 @@ class DocumentController extends Controller
                 $previousDocument
             ) {
                 $project = Project::query()->lockForUpdate()->findOrFail($project->id);
+            abort_if($project->isCompleted(), 403, 'Completed projects are read-only.');
 
-                if ($isBom) {
-                    $this->ensureBomUnlocked($project);
+                if ($isBom && $previousDocument) {
+                    $this->ensureBomUnlocked($project, $previousDocument);
                 }
 
                 $revision = 1;
@@ -480,8 +482,7 @@ class DocumentController extends Controller
                         PATHINFO_FILENAME
                     ),
 
-                    'original_name' =>
-                        $file->getClientOriginalName(),
+                    'original_name' => $file->getClientOriginalName(),
 
                     'file_path' => $path,
 
@@ -489,8 +490,7 @@ class DocumentController extends Controller
 
                     'file_size' => $file->getSize(),
 
-                    'remarks' =>
-                        $validated['remarks'] ?? null,
+                    'remarks' => $validated['remarks'] ?? null,
 
                     'is_active' => true,
 
@@ -523,10 +523,7 @@ class DocumentController extends Controller
                         'superseded_at' => now(),
                     ]);
                 }
-
-                if ($isBom) {
-                    $this->syncBomStage($project, $request->user()->id);
-                }
+                $this->invalidateHandover($project, $request->user()->id);
             });
 
         } catch (Throwable $exception) {
@@ -720,25 +717,19 @@ class DocumentController extends Controller
             $document->bomItems()->create([
                 'project_id' => $project->id,
 
-                'material_code' =>
-                    $materialCode !== ''
+                'material_code' => $materialCode !== ''
                         ? $materialCode
                         : null,
 
-                'description' =>
-                    trim($item['description']),
+                'description' => trim($item['description']),
 
-                'quantity' =>
-                    $item['quantity'],
+                'quantity' => $item['quantity'],
 
-                'unit' =>
-                    trim($item['unit']),
+                'unit' => trim($item['unit']),
 
-                'source_row' =>
-                    $item['source_row'] ?? 0,
+                'source_row' => $item['source_row'] ?? 0,
 
-                'is_manual_pr' =>
-                    strtoupper($materialCode)
+                'is_manual_pr' => strtoupper($materialCode)
                         === 'MANUAL PR',
 
                 'is_verified' => (bool) $item['is_verified'],
@@ -750,46 +741,22 @@ class DocumentController extends Controller
     // DOCUMENT OWNERSHIP VALIDATION
     // ==========================================
 
-    // Caller must hold the project row lock inside a transaction.
-    private function syncBomStage(Project $project, int $actorId): void
+    // Caller holds the project lock in the same transaction.
+    private function invalidateHandover(Project $project, int $actorId): void
     {
-        if ($project->isCompleted() || $project->isOnHold()) {
+        if (! $project->hasAcceptedDesignHandover()) {
             return;
         }
-
-        if ($project->current_stage !== ProjectStage::DesignDocumentation) {
-            return;
-        }
-
-        $boms = $project->documents()
-            ->active()
-            ->where('document_type', 'bom')
-            ->withCount('bomItems')
-            ->get();
-
-        $ready = $boms->isNotEmpty() && $boms->every(
-            fn ($document) => $document->bom_items_count > 0
-        );
-
-        if (!$ready) {
-            return;
-        }
-
-        $from = $project->current_stage;
-        $to = ProjectStage::MaterialRequisition;
-
-        $project->current_stage = $to;
-        $project->save();
 
         ProjectStageLog::create([
             'project_id' => $project->id,
             'performed_by' => $actorId,
-            'from_stage' => $from->value,
-            'to_stage' => $to->value,
-            'from_status' => $project->status?->value,
-            'to_status' => $project->status?->value,
-            'action' => 'advanced',
-            'remarks' => 'Active BOM materials confirmed.',
+            'from_stage' => $project->current_stage->value,
+            'to_stage' => $project->current_stage->value,
+            'from_status' => $project->status->value,
+            'to_status' => $project->status->value,
+            'action' => 'design_handover_invalidated',
+            'remarks' => 'Design documentation changed. Handover requires reacceptance.',
         ]);
     }
 
@@ -814,16 +781,15 @@ class DocumentController extends Controller
         abort_unless(
             in_array(
                 $document->document_type,
-                ['bom', 'plans_drawings'],
+                ProjectDocument::uploadableTypes(),
                 true
             ),
             403
         );
 
-        if (!$document->isActive()) {
+        if (! $document->isActive()) {
             throw ValidationException::withMessages([
-                'document' =>
-                    'Archived or superseded documents cannot be modified.',
+                'document' => 'Archived or superseded documents cannot be modified.',
             ]);
         }
 
@@ -846,13 +812,14 @@ class DocumentController extends Controller
     }
 
     // Caller must hold the project row lock inside a transaction.
-    private function ensureBomUnlocked(Project $project): void
+    private function ensureBomUnlocked(Project $project, ProjectDocument $document): void
     {
-        if ($project->hasSubmittedRequisitions()) {
+        $this->verifyDocument($project, $document);
+
+        if ($document->bomItems()->whereHas('submittedRequisitionItems')->exists()) {
             throw ValidationException::withMessages([
-                'document' =>
-                    'BOM modifications are locked because '
-                    .'this project has submitted material requisitions.',
+                'document' => 'This BOM revision contains materials linked to submitted requisitions. '
+                    .'Resolve those requisitions before replacing or archiving this revision.',
             ]);
         }
     }

@@ -3,10 +3,9 @@
 namespace App\Http\Controllers\Planner;
 
 use App\Http\Controllers\Controller;
+use App\Models\MaterialRequisition;
 use App\Models\Project;
 use App\Models\ProjectBomItem;
-use App\Models\MaterialRequisition;
-use App\Models\MaterialRequisitionItem;
 use App\Services\MaterialValidationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +23,54 @@ class MaterialRequisitionController extends Controller
     // REQUISITION DIRECTORY
     // ==========================================
 
+    // Read-only centralized requisition directory.
+    public function directory()
+    {
+        $records = MaterialRequisition::query()
+            ->with(['project', 'items.allocations'])
+            ->latest('id')
+            ->get()
+            ->map(function (MaterialRequisition $requisition) {
+                $items = $requisition->items->map(function ($item) {
+                    $released = '0.0000';
+                    foreach ($item->allocations as $allocation) {
+                        $released = bcadd($released, (string) $allocation->released_quantity, 4);
+                    }
+                    $issue = match ($item->availability_status) {
+                        'manual_procurement' => 'Manual procurement required',
+                        'requires_review' => 'Material validation requires review',
+                        'partially_available' => 'Partial stock availability',
+                        'unavailable' => 'Stock unavailable',
+                        default => null,
+                    };
+
+                    return [
+                        'id' => $item->id,
+                        'code' => $item->material_code ?? '',
+                        'description' => $item->description,
+                        'unit' => $item->unit,
+                        'requested' => (float) $item->requested_quantity,
+                        'available' => $item->available_quantity === null ? null : (float) $item->available_quantity,
+                        'released' => (float) $released,
+                        'issue' => $issue,
+                    ];
+                })->values();
+                $status = Str::headline((string) $requisition->status);
+
+                return [
+                    'code' => $requisition->requisition_code,
+                    'project' => $requisition->project?->project_name ?? 'Unknown project',
+                    'required' => $requisition->required_date?->format('Y-m-d'),
+                    'status' => $status,
+                    'items' => $items,
+                    'note' => $requisition->warehouse_remarks ?: null,
+                    'detail_url' => $requisition->project ? route('planner.projects.requisitions.show', [$requisition->project, $requisition]) : null,
+                ];
+            })->values();
+
+        return Inertia::render('planner/material-requisitions', ['records' => $records]);
+    }
+
     public function index(Project $project)
     {
         $requisitions = $project->materialRequisitions()
@@ -40,10 +87,21 @@ class MaterialRequisitionController extends Controller
             [
                 'project' => $project,
                 'requisitions' => $requisitions,
-                'can_create' =>
-                    $project->canPrepareRequisition(),
+                'can_create' => $project->canPrepareRequisition(),
             ]
         );
+    }
+
+    public function workspaceData(Project $project): array
+    {
+        $canCreate = $project->canPrepareRequisition();
+        return [
+            'can_create' => $canCreate,
+            'materials' => $canCreate ? $this->getAvailableBomItems($project) : [],
+            'requisitions' => $project->materialRequisitions()
+                ->with(['items.allocations', 'requester:id,name', 'reviewer:id,name'])
+                ->latest('id')->get(),
+        ];
     }
 
     // ==========================================
@@ -58,8 +116,7 @@ class MaterialRequisitionController extends Controller
             'planner/material-requisitions/create',
             [
                 'project' => $project,
-                'materials' =>
-                    $this->getAvailableBomItems($project),
+                'materials' => $this->getAvailableBomItems($project),
             ]
         );
     }
@@ -86,19 +143,15 @@ class MaterialRequisitionController extends Controller
             $this->ensureProjectEligible($project);
 
             $requisition = MaterialRequisition::create([
-                'requisition_code' =>
-                    'MR-' . Str::ulid(),
+                'requisition_code' => 'MR-'.Str::ulid(),
 
                 'project_id' => $project->id,
 
-                'requested_by' =>
-                    $request->user()->id,
+                'requested_by' => $request->user()->id,
 
-                'required_date' =>
-                    $validated['required_date'] ?? null,
+                'required_date' => $validated['required_date'] ?? null,
 
-                'remarks' =>
-                    $validated['remarks'] ?? null,
+                'remarks' => $validated['remarks'] ?? null,
 
                 'status' => 'draft',
             ]);
@@ -118,6 +171,13 @@ class MaterialRequisitionController extends Controller
 
             return $requisition;
         });
+
+        if ($this->fromProjectWorkspace($request)) {
+            return redirect()->route('planner.projects', [
+                'project' => $project->id,
+                'workspace' => 'material_requisition',
+            ])->with('success', 'Material requisition draft created.');
+        }
 
         return redirect()
             ->route(
@@ -158,12 +218,10 @@ class MaterialRequisitionController extends Controller
                 'project' => $project,
                 'requisition' => $requisition,
 
-                'can_edit' =>
-                    $requisition->isDraft()
+                'can_edit' => $requisition->isDraft()
                     && $project->canPrepareRequisition(),
 
-                'materials' =>
-                    $requisition->isDraft()
+                'materials' => $requisition->isDraft()
                         ? $this->getAvailableBomItems($project)
                         : [],
             ]
@@ -204,11 +262,9 @@ class MaterialRequisitionController extends Controller
             $this->ensureDraft($requisition);
 
             $requisition->update([
-                'required_date' =>
-                    $validated['required_date'] ?? null,
+                'required_date' => $validated['required_date'] ?? null,
 
-                'remarks' =>
-                    $validated['remarks'] ?? null,
+                'remarks' => $validated['remarks'] ?? null,
             ]);
 
             $requisition->items()->delete();
@@ -259,8 +315,7 @@ class MaterialRequisitionController extends Controller
 
             if ($items->isEmpty()) {
                 throw ValidationException::withMessages([
-                    'items' =>
-                        'Select at least one material.',
+                    'items' => 'Select at least one material.',
                 ]);
             }
 
@@ -291,10 +346,9 @@ class MaterialRequisitionController extends Controller
                     $item->project_bom_item_id
                 );
 
-                if (!$bomItem) {
+                if (! $bomItem) {
                     throw ValidationException::withMessages([
-                        'items' =>
-                            'A BOM revision has changed. '
+                        'items' => 'A BOM revision has changed. '
                             .'Update the requisition first.',
                     ]);
                 }
@@ -306,43 +360,36 @@ class MaterialRequisitionController extends Controller
 
                 $result = $results->get($bomItem->id);
 
-                if (!$result) {
+                if (! $result) {
                     throw ValidationException::withMessages([
-                        'items' =>
-                            'Material validation failed.',
+                        'items' => 'Material validation failed.',
                     ]);
                 }
 
                 // Submission records demand, not approval to allocate stock.
                 $isManual = (bool) $result['is_manual_pr'];
-                $isVerified = !$isManual && (bool) $result['is_verified']
-                    && !empty($result['material_id']);
+                $isVerified = ! $isManual && (bool) $result['is_verified']
+                    && ! empty($result['material_id']);
 
                 // Refresh the material snapshot using
                 // server-validated information.
 
                 $item->update([
-                    'material_id' =>
-                        $result['material_id'] ?? null,
+                    'material_id' => $result['material_id'] ?? null,
 
-                    'material_code' =>
-                        $result['material_code'],
+                    'material_code' => $result['material_code'],
 
-                    'description' =>
-                        $bomItem->description,
+                    'description' => $bomItem->description,
 
-                    'unit' =>
-                        $bomItem->unit,
+                    'unit' => $bomItem->unit,
 
-                    'bom_quantity' =>
-                        $bomItem->quantity,
+                    'bom_quantity' => $bomItem->quantity,
 
                     'is_verified' => $isVerified,
 
                     'is_manual_pr' => $isManual,
 
-                    'validation_status' =>
-                        $result['validation_status'],
+                    'validation_status' => $result['validation_status'],
 
                     'availability_status' => $isManual
                         ? 'manual_procurement'
@@ -392,6 +439,13 @@ class MaterialRequisitionController extends Controller
             $requisition->delete();
         });
 
+        if ($this->fromProjectWorkspace(request())) {
+            return redirect()->route('planner.projects', [
+                'project' => $project->id,
+                'workspace' => 'material_requisition',
+            ])->with('success', 'Draft requisition removed.');
+        }
+
         return redirect()
             ->route(
                 'planner.projects.requisitions.index',
@@ -438,14 +492,13 @@ class MaterialRequisitionController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($requisition->id);
 
-            if (!in_array(
+            if (! in_array(
                 $requisition->status,
                 ['draft', 'submitted'],
                 true
             )) {
                 throw ValidationException::withMessages([
-                    'requisition' =>
-                        'This requisition can no longer '
+                    'requisition' => 'This requisition can no longer '
                         .'be cancelled by the Planner.',
                 ]);
             }
@@ -456,8 +509,7 @@ class MaterialRequisitionController extends Controller
                     ->exists()
             ) {
                 throw ValidationException::withMessages([
-                    'requisition' =>
-                        'Allocated materials must be '
+                    'requisition' => 'Allocated materials must be '
                         .'resolved by the Warehouse.',
                 ]);
             }
@@ -483,7 +535,7 @@ class MaterialRequisitionController extends Controller
     // RETRIEVE ACTIVE BOM MATERIALS
     // ==========================================
 
-    private function getAvailableBomItems(
+    public function getAvailableBomItems(
         Project $project
     ): array {
         $items = $project->bomItems()
@@ -577,10 +629,9 @@ class MaterialRequisitionController extends Controller
                 $item['project_bom_item_id']
             );
 
-            if (!$bomItem) {
+            if (! $bomItem) {
                 throw ValidationException::withMessages([
-                    "items.{$index}.project_bom_item_id" =>
-                        'Invalid or inactive BOM material.',
+                    "items.{$index}.project_bom_item_id" => 'Invalid or inactive BOM material.',
                 ]);
             }
 
@@ -591,56 +642,43 @@ class MaterialRequisitionController extends Controller
 
             $result = $results->get($bomItem->id);
 
-            if (!$result) {
+            if (! $result) {
                 throw ValidationException::withMessages([
-                    "items.{$index}" =>
-                        'Unable to validate material.',
+                    "items.{$index}" => 'Unable to validate material.',
                 ]);
             }
 
             $requisition->items()->create([
-                'project_bom_item_id' =>
-                    $bomItem->id,
+                'project_bom_item_id' => $bomItem->id,
 
-                'material_id' =>
-                    $result['material_id'] ?? null,
+                'material_id' => $result['material_id'] ?? null,
 
-                'material_code' =>
-                    $result['material_code'],
+                'material_code' => $result['material_code'],
 
-                'description' =>
-                    $bomItem->description,
+                'description' => $bomItem->description,
 
-                'unit' =>
-                    $bomItem->unit,
+                'unit' => $bomItem->unit,
 
-                'bom_quantity' =>
-                    $bomItem->quantity,
+                'bom_quantity' => $bomItem->quantity,
 
-                'requested_quantity' =>
-                    $item['requested_quantity'],
+                'requested_quantity' => $item['requested_quantity'],
 
                 'available_quantity' => null,
 
                 'allocated_quantity' => 0,
 
-                'is_manual_pr' =>
-                    $result['is_manual_pr'],
+                'is_manual_pr' => $result['is_manual_pr'],
 
-                'is_verified' =>
-                    $result['is_verified'],
+                'is_verified' => $result['is_verified'],
 
-                'validation_status' =>
-                    $result['validation_status'],
+                'validation_status' => $result['validation_status'],
 
-                'availability_status' =>
-                    $result['is_manual_pr']
+                'availability_status' => $result['is_manual_pr']
                         ? 'manual_procurement'
-                        : ($result['is_verified'] && !empty($result['material_id'])
+                        : ($result['is_verified'] && ! empty($result['material_id'])
                             ? 'pending' : 'requires_review'),
 
-                'remarks' =>
-                    $item['remarks'] ?? null,
+                'remarks' => $item['remarks'] ?? null,
             ]);
         }
     }
@@ -716,8 +754,7 @@ class MaterialRequisitionController extends Controller
 
         if ($quantity <= 0 || $quantity > $remaining) {
             throw ValidationException::withMessages([
-                'items' =>
-                    'Requested quantity for '
+                'items' => 'Requested quantity for '
                     .$bomItem->description
                     .' exceeds the remaining BOM quantity of '
                     .$this->formatQuantity($remaining)
@@ -734,7 +771,7 @@ class MaterialRequisitionController extends Controller
     ): int {
         $value = trim((string) $value);
 
-        if (!preg_match(
+        if (! preg_match(
             '/^\d+(?:\.\d{1,4})?$/',
             $value
         )) {
@@ -776,10 +813,9 @@ class MaterialRequisitionController extends Controller
     private function ensureProjectEligible(
         Project $project
     ): void {
-        if (!$project->canPrepareRequisition()) {
+        if (! $project->canPrepareRequisition()) {
             throw ValidationException::withMessages([
-                'project' =>
-                    'This project is not currently eligible '
+                'project' => 'This project is not currently eligible '
                     .'for material requisition.',
             ]);
         }
@@ -792,10 +828,9 @@ class MaterialRequisitionController extends Controller
     private function ensureDraft(
         MaterialRequisition $requisition
     ): void {
-        if (!$requisition->isDraft()) {
+        if (! $requisition->isDraft()) {
             throw ValidationException::withMessages([
-                'requisition' =>
-                    'Only draft requisitions can be modified.',
+                'requisition' => 'Only draft requisitions can be modified.',
             ]);
         }
     }
@@ -803,6 +838,14 @@ class MaterialRequisitionController extends Controller
     // ==========================================
     // PROJECT OWNERSHIP VALIDATION
     // ==========================================
+
+    private function fromProjectWorkspace(Request $request): bool
+    {
+        $previous = parse_url((string) $request->headers->get('referer'));
+        return is_array($previous)
+            && ($previous['host'] ?? null) === $request->getHost()
+            && rtrim($previous['path'] ?? '', '/') === '/planner/projects';
+    }
 
     private function verifyOwnership(
         Project $project,

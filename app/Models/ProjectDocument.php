@@ -2,15 +2,38 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Builder;
 
 class ProjectDocument extends Model
 {
     use HasFactory;
+
+    public const REQUIRED_TYPES = [
+        'site_survey_report' => 'Site Survey Report',
+        'site_assessment_report' => 'Site Assessment Report',
+        'detailed_design' => 'Approved Detailed Design',
+        'bom' => 'Final Approved Bill of Materials (BOM)',
+        'plans_drawings' => 'Approved Layout Plans',
+        'single_line_diagram' => 'Single Line Diagram (SLD)',
+        'technical_specifications' => 'Technical Specifications',
+        'design_handover' => 'Design Handover Form / Checklist',
+    ];
+
+    public const CONDITIONAL_TYPES = [
+        'design_correction' => 'Design Revision / Correction Form',
+    ];
+
+    public const LEGACY_TYPES = [
+        'proposal' => 'Proposal',
+    ];
+
+    public const REVIEW_PENDING = 'pending';
+    public const REVIEW_VERIFIED = 'verified';
+    public const REVIEW_RETURNED = 'returned';
 
     protected $fillable = [
         'project_id',
@@ -32,6 +55,12 @@ class ProjectDocument extends Model
         'archived_at',
         'archived_by',
         'archive_reason',
+
+        // Review Management
+        'review_status',
+        'reviewed_by',
+        'reviewed_at',
+        'review_remarks',
     ];
 
     protected $hidden = [
@@ -41,6 +70,7 @@ class ProjectDocument extends Model
     protected $attributes = [
         'is_active' => true,
         'revision' => 1,
+        'review_status' => self::REVIEW_PENDING,
     ];
 
     protected function casts(): array
@@ -51,7 +81,56 @@ class ProjectDocument extends Model
             'revision' => 'integer',
             'superseded_at' => 'datetime',
             'archived_at' => 'datetime',
+            'reviewed_at' => 'datetime',
         ];
+    }
+
+    // ==========================================
+    // DOCUMENT TYPES
+    // ==========================================
+
+    public static function documentTypes(): array
+    {
+        return array_merge(
+            self::REQUIRED_TYPES,
+            self::CONDITIONAL_TYPES,
+            self::LEGACY_TYPES
+        );
+    }
+
+    public static function uploadableTypes(): array
+    {
+        return array_keys(array_merge(
+            self::REQUIRED_TYPES,
+            self::CONDITIONAL_TYPES
+        ));
+    }
+
+    public static function requiredTypes(): array
+    {
+        return array_keys(self::REQUIRED_TYPES);
+    }
+
+    public function getDocumentTypeLabelAttribute(): string
+    {
+        return self::documentTypes()[$this->document_type]
+            ?? $this->document_type;
+    }
+
+    public function isRequired(): bool
+    {
+        return array_key_exists(
+            $this->document_type,
+            self::REQUIRED_TYPES
+        );
+    }
+
+    public function isConditional(): bool
+    {
+        return array_key_exists(
+            $this->document_type,
+            self::CONDITIONAL_TYPES
+        );
     }
 
     // ==========================================
@@ -68,6 +147,14 @@ class ProjectDocument extends Model
         return $this->belongsTo(
             User::class,
             'uploaded_by'
+        );
+    }
+
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(
+            User::class,
+            'reviewed_by'
         );
     }
 
@@ -128,7 +215,30 @@ class ProjectDocument extends Model
         return $query->whereNotNull('archived_at');
     }
 
-    // Retrieve active BOMs with saved material items
+    public function scopeVerified(Builder $query): Builder
+    {
+        return $query->where(
+            'review_status',
+            self::REVIEW_VERIFIED
+        );
+    }
+
+    public function scopePendingReview(Builder $query): Builder
+    {
+        return $query->where(
+            'review_status',
+            self::REVIEW_PENDING
+        );
+    }
+
+    public function scopeReturned(Builder $query): Builder
+    {
+        return $query->where(
+            'review_status',
+            self::REVIEW_RETURNED
+        );
+    }
+
     public function scopeReadyForRequisition(
         Builder $query
     ): Builder {
@@ -151,7 +261,7 @@ class ProjectDocument extends Model
 
     public function isSuperseded(): bool
     {
-        return !$this->is_active
+        return ! $this->is_active
             && $this->superseded_at !== null
             && $this->archived_at === null;
     }
@@ -159,6 +269,18 @@ class ProjectDocument extends Model
     public function isArchived(): bool
     {
         return $this->archived_at !== null;
+    }
+
+    public function isVerified(): bool
+    {
+        return $this->isActive()
+            && $this->review_status === self::REVIEW_VERIFIED;
+    }
+
+    public function isReturned(): bool
+    {
+        return $this->isActive()
+            && $this->review_status === self::REVIEW_RETURNED;
     }
 
     public function isReadyForRequisition(): bool

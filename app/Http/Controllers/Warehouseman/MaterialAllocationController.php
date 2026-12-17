@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Warehouseman;
 
-use App\Enums\ProjectStage;
 use App\Http\Controllers\Controller;
 use App\Models\MaterialAllocation;
 use App\Services\MaterialAllocationService;
@@ -131,8 +130,7 @@ class MaterialAllocationController extends Controller
             return [
                 ...$allocation->toArray(),
 
-                'permissions' =>
-                    $this->allocationPermissions($allocation),
+                'permissions' => $this->allocationPermissions($allocation),
             ];
         });
 
@@ -141,32 +139,25 @@ class MaterialAllocationController extends Controller
         // ======================================
 
         $statistics = [
-            'total' =>
-                MaterialAllocation::count(),
+            'total' => MaterialAllocation::count(),
 
-            'active' =>
-                MaterialAllocation::active()->count(),
+            'active' => MaterialAllocation::active()->count(),
 
-            'reserved' =>
-                MaterialAllocation::reserved()->count(),
+            'reserved' => MaterialAllocation::reserved()->count(),
 
-            'partially_released' =>
-                MaterialAllocation::where(
-                    'status',
-                    'partially_released'
-                )->count(),
+            'partially_released' => MaterialAllocation::where(
+                'status',
+                'partially_released'
+            )->count(),
 
-            'released' =>
-                MaterialAllocation::released()->count(),
+            'released' => MaterialAllocation::released()->count(),
 
-            'cancelled' =>
-                MaterialAllocation::cancelled()->count(),
+            'cancelled' => MaterialAllocation::cancelled()->count(),
 
-            'closed' =>
-                MaterialAllocation::where(
-                    'status',
-                    'closed'
-                )->count(),
+            'closed' => MaterialAllocation::where(
+                'status',
+                'closed'
+            )->count(),
         ];
 
         return Inertia::render(
@@ -220,8 +211,7 @@ class MaterialAllocationController extends Controller
 
             'movements' => $movements,
 
-            'permissions' =>
-                $this->allocationPermissions($allocation),
+            'permissions' => $this->allocationPermissions($allocation),
         ]);
     }
 
@@ -319,7 +309,7 @@ class MaterialAllocationController extends Controller
 
         $project = $requisition?->project;
 
-        if (!$requisition || !$project) {
+        if (! $requisition || ! $project) {
             return [
                 'can_release' => false,
                 'can_cancel' => false,
@@ -329,18 +319,14 @@ class MaterialAllocationController extends Controller
         $active = $allocation->isActive();
 
         return [
-            'can_release' =>
-                $active
-                && !$project->isCompleted()
-                && !$project->isOnHold()
+            'can_release' => $active
+                && ! $project->isCompleted()
+                && ! $project->isOnHold()
                 && $requisition->status === 'allocated',
 
-            'can_cancel' =>
-                $active
-                && !$project->isCompleted()
-                && $requisition->status !== 'cancelled'
-                && $project->current_stage ===
-                    ProjectStage::MaterialRequisition,
+            'can_cancel' => $active
+                && ! $project->isCompleted()
+                && $requisition->status !== 'cancelled',
         ];
     }
 }

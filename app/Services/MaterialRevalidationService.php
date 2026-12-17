@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\ProjectStage;
 use App\Models\MaterialRequisition;
 use App\Models\Project;
 use Illuminate\Support\Facades\DB;
@@ -71,17 +70,13 @@ class MaterialRevalidationService
                 ->map(fn ($item) => [
                     'id' => $item->id,
 
-                    'material_code' =>
-                        $item->material_code,
+                    'material_code' => $item->material_code,
 
-                    'description' =>
-                        $item->description,
+                    'description' => $item->description,
 
-                    'quantity' =>
-                        $item->requested_quantity,
+                    'quantity' => $item->requested_quantity,
 
-                    'unit' =>
-                        $item->unit,
+                    'unit' => $item->unit,
                 ])
                 ->all();
 
@@ -132,7 +127,7 @@ class MaterialRevalidationService
                     $item->id
                 );
 
-                if (!$result) {
+                if (! $result) {
                     $this->fail(
                         'Unable to retrieve material validation result.'
                     );
@@ -163,7 +158,7 @@ class MaterialRevalidationService
 
                     $summary['verified']++;
 
-                    if (!$wasVerified) {
+                    if (! $wasVerified) {
                         $summary['newly_verified']++;
                     }
 
@@ -183,26 +178,20 @@ class MaterialRevalidationService
                 // quantity from the original request.
 
                 $item->update([
-                    'material_id' =>
-                        $result['material_id'] ?? null,
+                    'material_id' => $result['material_id'] ?? null,
 
-                    'is_verified' =>
-                        $isVerified,
+                    'is_verified' => $isVerified,
 
-                    'is_manual_pr' =>
-                        $isManualPr,
+                    'is_manual_pr' => $isManualPr,
 
-                    'validation_status' =>
-                        $result['validation_status']
+                    'validation_status' => $result['validation_status']
                         ?? 'not_checked',
 
-                    'availability_status' =>
-                        $availabilityStatus,
+                    'availability_status' => $availabilityStatus,
 
                     'available_quantity' => null,
 
-                    'warehouse_remarks' =>
-                        !empty($result['warnings'])
+                    'warehouse_remarks' => ! empty($result['warnings'])
                             ? implode(
                                 ' ',
                                 $result['warnings']
@@ -226,8 +215,7 @@ class MaterialRevalidationService
             ]);
 
             return [
-                'requisition' =>
-                    $requisition->refresh(),
+                'requisition' => $requisition->refresh(),
 
                 'summary' => $summary,
             ];
@@ -249,23 +237,13 @@ class MaterialRevalidationService
             );
         }
 
-        if (
-            $project->current_stage !==
-            ProjectStage::MaterialRequisition
-        ) {
-            $this->fail(
-                'The project is not at the '
-                .'Material Requisition stage.'
-            );
-        }
-
         if ($requisition->submitted_at === null) {
             $this->fail(
                 'This requisition has not been submitted.'
             );
         }
 
-        if (!in_array(
+        if (! in_array(
             $requisition->status,
             [
                 'under_review',

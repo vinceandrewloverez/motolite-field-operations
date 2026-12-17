@@ -20,11 +20,11 @@ class ImportMaterials extends Command
     {
         $path = $this->argument('file');
 
-        if (!is_file($path)) {
+        if (! is_file($path)) {
             $path = base_path($path);
         }
 
-        if (!is_file($path) || !is_readable($path)) {
+        if (! is_file($path) || ! is_readable($path)) {
             $this->error('CSV file not found or unreadable.');
 
             return self::FAILURE;
@@ -73,7 +73,7 @@ class ImportMaterials extends Command
             // Prefer a non-deleted description.
             $normalRows = array_values(array_filter(
                 $rows,
-                fn ($row) => !$this->isDiscontinued(
+                fn ($row) => ! $this->isDiscontinued(
                     $row['description']
                 )
             ));
@@ -111,7 +111,7 @@ class ImportMaterials extends Command
                     'Unusually long material description.';
             }
 
-            $requiresReview = !empty($reasons);
+            $requiresReview = ! empty($reasons);
 
             if ($inactive) {
                 $inactiveCount++;
@@ -124,22 +124,17 @@ class ImportMaterials extends Command
             $materials[] = [
                 'material_code' => (string) $code,
 
-                'description' =>
-                    $selected['description'],
+                'description' => $selected['description'],
 
-                'material_type' =>
-                    $selected['material_type'],
+                'material_type' => $selected['material_type'],
 
-                'material_group' =>
-                    $selected['material_group'],
+                'material_group' => $selected['material_group'],
 
-                'material_group_description' =>
-                    $selected['material_group_description'],
+                'material_group_description' => $selected['material_group_description'],
 
-                'unit' =>
-                    $selected['unit'],
+                'unit' => $selected['unit'],
 
-                'is_active' => !$inactive,
+                'is_active' => ! $inactive,
 
                 'requires_review' => $requiresReview,
 
@@ -190,7 +185,7 @@ class ImportMaterials extends Command
             return self::SUCCESS;
         }
 
-        if (!$this->confirm(
+        if (! $this->confirm(
             'Proceed with importing the material master?',
             false
         )) {
@@ -280,7 +275,7 @@ class ImportMaterials extends Command
     {
         $handle = fopen($path, 'rb');
 
-        if (!$handle) {
+        if (! $handle) {
             throw new \RuntimeException(
                 'Unable to open CSV file.'
             );
@@ -360,20 +355,15 @@ class ImportMaterials extends Command
                 $records[] = [
                     'material_code' => $code,
 
-                    'description' =>
-                        $get('Material Description'),
+                    'description' => $get('Material Description'),
 
-                    'material_type' =>
-                        $get('Type'),
+                    'material_type' => $get('Type'),
 
-                    'material_group' =>
-                        $get('Material Group'),
+                    'material_group' => $get('Material Group'),
 
-                    'material_group_description' =>
-                        $get('Material Group Description'),
+                    'material_group_description' => $get('Material Group Description'),
 
-                    'unit' =>
-                        $get('UoM'),
+                    'unit' => $get('UoM'),
                 ];
             }
         } finally {
@@ -405,7 +395,7 @@ class ImportMaterials extends Command
         ) ?? $value;
 
         // GEMI exports may contain Windows-1252 characters.
-        if (!mb_check_encoding($value, 'UTF-8')) {
+        if (! mb_check_encoding($value, 'UTF-8')) {
             $value = mb_convert_encoding(
                 $value,
                 'UTF-8',

@@ -26,6 +26,7 @@ class BomController extends Controller
                 $readyBoms->count() !== $activeBoms->count() => 'needs_review',
                 default => 'ready',
             };
+
             return [
                 'id' => $project->id,
                 'project_code' => $project->project_code,
@@ -74,6 +75,7 @@ class BomController extends Controller
                 'project_url' => route('designer.projects.show', ['project' => $project->id]),
             ];
         })->values();
+
         return Inertia::render('designer/bill-of-materials', ['projects' => $projects]);
     }
 }

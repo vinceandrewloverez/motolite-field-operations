@@ -1,4 +1,3 @@
-
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
@@ -20,7 +19,6 @@ import {
     ClipboardList,
     Clock,
     AlertTriangle,
-    Lock,
     RefreshCw,
     LayoutGrid,
     MapPin,
@@ -41,9 +39,32 @@ import ProjectForm, {
     type ProjectOptions,
 } from '@/components/projects/project-form';
 
+import DesignDocumentManager, {type Document as ManagedDocument} from '@/components/projects/design-document-manager';
+import { MaterialRequisitionForm } from '@/pages/planner/material-requisitions/create';
+import { DeploymentWorkspace } from '@/pages/planner/deployments/index';
+import type { ComponentProps } from 'react';
 import ProjectLifecycle from '@/components/projects/project-lifecycle';
 
+type ToolboxCompliance = { schedule_configured: boolean; due_briefings: number; submitted: number; overdue: number; due_today: number };
+
+const normalizeStage = (stage: string) => ({ deployment_preparation: "deployment", attendance: "toolbox_talk", daily_operations: "service_report", completed: "project_closeout" } as Record<string, string>)[stage] ?? stage;
+const workspaceStages = ["registration", "design_documentation", "material_requisition", "deployment", "toolbox_talk", "service_report", "site_acceptance", "project_closeout"];
+
+type DesignFile = { id: number; title: string; original_name: string; revision: number; review_status: string; review_remarks?: string | null; reviewed_at?: string | null };
+type DesignChecklist = { type: string; label: string; required: boolean; status: string; documents: ManagedDocument[] };
+type DesignSummary = { required_count: number; available_count: number; verified_count: number; completion_percentage: number; all_verified: boolean; checklist: DesignChecklist[] };
+
+type RequisitionRecord = { id: number; requisition_code: string; status: string; required_date: string | null; remarks: string | null; warehouse_remarks?: string | null; items: { id: number; project_bom_item_id: number; material_code: string | null; description: string; unit: string; requested_quantity: string; available_quantity: string | null; allocated_quantity: string; availability_status: string; remarks?: string | null; allocations?: { released_quantity: string }[] }[] };
+type RequisitionWorkspaceData = { can_create: boolean; materials: ComponentProps<typeof MaterialRequisitionForm>['materials']; requisitions: RequisitionRecord[] };
+type DeploymentWorkspaceData = Omit<ComponentProps<typeof DeploymentWorkspace>, 'project' | 'embedded' | 'errors'>;
 type Project = {
+    requisition_workspace?: RequisitionWorkspaceData;
+    deployment_workspace?: DeploymentWorkspaceData;
+    design_documentation?: DesignSummary;
+    design_handover_accepted?: boolean;
+    can_accept_design_handover?: boolean;
+    toolbox_compliance?: ToolboxCompliance | null;
+    toolbox_deployment_id?: number | null;
     id: number;
     status: string;
     current_stage: string;
@@ -52,6 +73,9 @@ type Project = {
     status_before_hold?: string | null;
     progress: number;
     documents_count: number;
+    completed_stages?: string[];
+    stage_completion?: Record<string, boolean>;
+    stage_personnel?: Record<string, string[]>;
     bom_ready?: boolean;
     active_bom_count?: number;
     material_count?: number;
@@ -105,7 +129,7 @@ export default function PlannerProjects() {
     const { projects, options, next_project_code } =
         usePage<PageProps>().props;
 
-    const { url } = usePage();
+    const { url, props: { errors: pageErrors } } = usePage();
     const params = new URLSearchParams(url.split('?')[1] ?? '');
     const initialProject = projects.find(p => String(p.id) === params.get('project')) ?? null;
     const [mode, setMode] = useState<Mode>(initialProject ? 'view' : 'list');
@@ -121,7 +145,20 @@ export default function PlannerProjects() {
     const [classification, setClassification] = useState('all');
     const [stage, setStage] = useState('all');
 
+    const [detailsTab, setDetailsTab] = useState<'workspace' | 'information'>('workspace');
     const [notice, setNotice] = useState('');
+    const [viewOverride, setViewOverride] = useState<{ projectId: number; stage: string } | null>(null);
+    const rawStage = selected && viewOverride?.projectId === selected.id
+        ? viewOverride.stage : selected?.current_stage;
+    const selectedStage = rawStage ? normalizeStage(rawStage) : undefined;
+    const viewIndex = workspaceStages.findIndex(s => s === selectedStage);
+    const completedStages = selected?.completed_stages ?? [];
+    const phaseNames: Record<string, string> = { registration: "Initiation", design_documentation: "Planning", material_requisition: "Planning", deployment_preparation: "Deployment", deployment: "Deployment", attendance: "Execution", toolbox_talk: "Execution", service_report: "Execution", daily_operations: "Execution", site_acceptance: "Turnover", project_closeout: "Closure", completed: "Closure" };
+    function selectStage(value: string) {
+        setDetailsTab('workspace');
+        if (selected) setViewOverride({ projectId: selected.id, stage: normalizeStage(value) });
+    }
+    const nextStage = viewIndex >= 0 ? workspaceStages[viewIndex + 1] : undefined;
 
     const form = useForm<ProjectFormData>({
         ...emptyProject,
@@ -148,10 +185,11 @@ export default function PlannerProjects() {
             statusFilter === 'all' ||
             project.status === statusFilter;
 
-        return matchesSearch && matchesStatus && (classification === 'all' || project.classification?.toLowerCase() === classification) && (stage === 'all' || project.current_stage === stage);
+        return matchesSearch && matchesStatus && (classification === 'all' || project.classification?.toLowerCase() === classification) && (stage === 'all' || normalizeStage(project.current_stage) === stage);
     });
 
     function stageLabel(stage: string) {
+        stage = normalizeStage(stage);
         return (
             options.stages?.find(
                 (item) => item.value === stage,
@@ -164,7 +202,15 @@ export default function PlannerProjects() {
         const query = new URLSearchParams(url.split('?')[1] ?? '');
         setStatusFilter(query.get('status') ?? 'all');
         const project = projects.find(p => String(p.id) === query.get('project'));
-        if (project) { setSelectedId(project.id); setMode('view'); }
+        if (project) {
+            setSelectedId(project.id);
+            setMode('view');
+            const workspace = query.get('workspace');
+            if (workspace && workspaceStages.includes(normalizeStage(workspace))) {
+                setViewOverride({ projectId: project.id, stage: normalizeStage(workspace) });
+                setDetailsTab('workspace');
+            }
+        }
     }, [url]);
 
     function openCreate() {
@@ -198,6 +244,8 @@ export default function PlannerProjects() {
     }
 
     function openView(project: Project) {
+        setViewOverride(null);
+        setDetailsTab('workspace');
         setSelectedId(project.id);
         setMode('view');
     }
@@ -326,7 +374,7 @@ export default function PlannerProjects() {
                 {/* PROJECT DETAILS */}
 
                 {mode === 'view' && selected && (
-                    <div className="space-y-5">
+                    <div className="min-w-0 space-y-5">
 
                         <Button
                             variant="ghost"
@@ -339,7 +387,7 @@ export default function PlannerProjects() {
 
                         {/* PROJECT HEADER */}
 
-                        <section className="rounded-lg border bg-card p-5 text-card-foreground">
+                        <section className="min-w-0 rounded-lg border bg-card p-3 sm:p-5 text-card-foreground">
 
                             <div className="flex flex-wrap items-start justify-between gap-4">
 
@@ -348,7 +396,7 @@ export default function PlannerProjects() {
                                         {selected.project_code}
                                     </p>
 
-                                    <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
+                                    <h1 className="mt-1 break-words text-2xl font-semibold tracking-tight text-foreground">
                                         {selected.project_name}
                                     </h1>
 
@@ -364,7 +412,7 @@ export default function PlannerProjects() {
                                     </p>
                                 </div>
 
-                                <div className="flex items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
 
                                     <StatusBadge
                                         status={selected.status}
@@ -393,14 +441,12 @@ export default function PlannerProjects() {
                                 className="mt-5 grid gap-3"
                                 style={{
                                     gridTemplateColumns:
-                                        'repeat(auto-fit, minmax(160px, 1fr))',
+                                        'repeat(auto-fit, minmax(min(160px, 100%), 1fr))',
                                 }}
                             >
                                 <InfoCard
-                                    label="Current Stage"
-                                    value={stageLabel(
-                                        selected.current_stage,
-                                    )}
+                                    label="Current Phase"
+                                    value={phaseNames[selected.current_stage] ?? stageLabel(selected.current_stage)}
                                 />
 
                                 <InfoCard
@@ -422,70 +468,62 @@ export default function PlannerProjects() {
                         {/* PROJECT LIFECYCLE */}
 
                         <ProjectLifecycle
+                            key={selected.id}
                             currentStage={
                                 selected.current_stage
                             }
                             status={selected.status}
+                            selectedStage={selectedStage}
+                            completedStages={completedStages}
+                            stageCompletion={selected.stage_completion}
+                            stagePersonnel={selected.stage_personnel}
+                            toolboxCompliance={selected.toolbox_compliance}
+                            onStageSelect={selectStage}
                             holdReason={
                                 selected.hold_reason
                             }
                         />
 
-                        <section className="rounded-lg border bg-card p-5">
-                            <div className="mb-4 flex items-center justify-between gap-3">
-                                <div>
-                                    <h2 className="text-sm font-semibold">Design Documentation</h2>
-                                    <p className="mt-1 text-xs text-muted-foreground">Read-only documentation from Survey &amp; Design.</p>
-                                </div>
-                                <Button variant="outline" size="sm" onClick={() => router.reload({ only: ['projects'] })}>Refresh</Button>
-                            </div>
-                            <div className="divide-y rounded-md border">
-                                <div className="flex items-center gap-3 p-4">
-                                    <FileSpreadsheet size={24} className="shrink-0 text-emerald-600" />
-                                    <div className="min-w-0 flex-1">
-                                        <p className="text-sm font-medium">Bill of Materials</p>
-                                        <p className="mt-1 text-xs text-muted-foreground">{selected.material_count ?? 0} material records · {selected.active_bom_count ?? 0} active BOMs</p>
+                        <div className="flex flex-wrap gap-5 border-b px-1" role="group" aria-label="Project details">
+                            {(['workspace', 'information'] as const).map(tab => <button key={tab} type="button" aria-pressed={detailsTab === tab} onClick={() => setDetailsTab(tab)} className={`border-b-2 px-1 py-3 text-sm font-medium ${detailsTab === tab ? 'border-[#11166B] text-[#11166B]' : 'border-transparent text-muted-foreground'}`}>{tab === 'workspace' ? 'Workspace' : 'Project Information'}</button>)}
+                        </div>
+                        {detailsTab === 'workspace' && selectedStage !== 'registration' && <>
+                        {(selectedStage === 'design_documentation') && (
+<DesignDocumentation key={selected.id} project={selected} />
+                        )}
+                        {selectedStage === 'material_requisition' && <EmbeddedRequisitions key={selected.id} project={selected} />}
+                        {selectedStage === 'deployment' && (selected.deployment_workspace ? <DeploymentWorkspace key={selected.id} project={{id:selected.id, project_code:selected.project_code ?? '', project_name:selected.project_name ?? '', status:selected.status, current_stage:selected.current_stage, hold_reason:selected.hold_reason}} {...selected.deployment_workspace} embedded errors={pageErrors} /> : <p className="text-sm text-muted-foreground">Deployment workspace unavailable.</p>)}
+                        {selectedStage === 'toolbox_talk' && (
+                            <section className="min-w-0 rounded-lg border bg-card p-3 sm:p-5">
+                                <h2 className="flex items-center gap-2 text-sm font-semibold"><ClipboardList size={17}/> Toolbox Talk</h2>
+                                <p className="mt-1 text-xs text-muted-foreground">Scheduled safety briefings and attendance · Planner / Foreman</p>
+                                {selected.toolbox_compliance?.schedule_configured ? (
+                                    <div className="mt-4 space-y-3">
+                                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                                            <InfoCard label="Due briefings" value={String(selected.toolbox_compliance.due_briefings)}/>
+                                            <InfoCard label="Submitted" value={String(selected.toolbox_compliance.submitted)}/>
+                                            <InfoCard label="Overdue" value={String(selected.toolbox_compliance.overdue)}/>
+                                            <InfoCard label="Due today" value={String(selected.toolbox_compliance.due_today)}/>
+                                        </div>
+                                        {selected.toolbox_compliance.overdue > 0 && <p className="text-sm font-medium text-red-600">{selected.toolbox_compliance.overdue} overdue briefing(s) require attention.</p>}
                                     </div>
-                                    <DocumentationStatus ready={selected.bom_ready} />
-                                </div>
-                                <div className="flex items-center gap-3 p-4">
-                                    <FileText size={24} className="shrink-0 text-muted-foreground" />
-                                    <div className="min-w-0 flex-1">
-                                        <p className="text-sm font-medium">Plans &amp; Drawings</p>
-                                        <p className="mt-1 text-xs text-muted-foreground">Technical project documentation</p>
-                                    </div>
-                                    <DocumentationStatus ready={selected.plans_uploaded} />
-                                </div>
-                            </div>
-                        </section>
-                        <section className="rounded-lg border bg-card p-5">
-                            <h2 className="flex items-center gap-2 text-sm font-semibold"><ClipboardList size={17}/> Material Requisition</h2>
-                            <p className="mt-1 text-xs text-muted-foreground">Prepare material requirements for Warehouse processing.</p>
-                            <div className="mt-4 rounded-md border bg-muted/30 p-4 text-sm">
-                                {selected.bom_ready === undefined ? 'BOM readiness is unavailable. Verify the Planner controller.' : !selected.bom_ready ? 'Awaiting a confirmed active BOM with saved materials.' : selected.status === 'on_hold' || selected.status === 'completed' ? 'Requisition creation is unavailable for the current project status.' : selected.current_stage === 'design_documentation' ? 'BOM available. Awaiting lifecycle synchronization.' : selected.current_stage === 'material_requisition' ? 'BOM available. Prepare a material requisition using the active BOM. Material eligibility will be checked before submission.' : 'Review the current lifecycle stage before creating a requisition.'}
-                            </div>
-<div className="mt-4 flex justify-end">
-    <Button asChild>
-        <Link href={`/planner/projects/${selected.id}/requisitions`}>
-            <ClipboardList size={16}/>
-            Manage Material Requisitions
-        </Link>
-    </Button>
-</div>                        </section>
+                                ) : <p className="mt-4 text-sm text-muted-foreground">{selected.toolbox_compliance ? 'Confirmed working schedule required.' : 'Project compliance data is not connected yet.'}</p>}
+                                <div className="mt-4 flex flex-wrap justify-end"><Button asChild><Link href={selected.toolbox_deployment_id ? `/planner/toolbox-talk?deployment=${selected.toolbox_deployment_id}` : '/planner/toolbox-talk'}><ClipboardList size={16}/>{selected.toolbox_deployment_id ? 'Open Scheduled Toolbox Talks' : 'Open Toolbox Talk Directory'}</Link></Button></div>
+                            </section>
+                        )}
+                        {selectedStage && !['registration', 'design_documentation', 'material_requisition', 'deployment', 'toolbox_talk'].includes(selectedStage) && (
+                            <section className="min-w-0 rounded-lg border bg-card p-3 sm:p-5">
+                                <h2 className="text-sm font-semibold">{stageLabel(selectedStage)}</h2>
+                                <p className="mt-2 text-sm text-muted-foreground">{selectedStage === 'completed' ? 'Final completion requires verified closeout.' : 'Project-specific records and completion verification are not connected for this stage yet.'}</p>
+                                {['service_report', 'site_acceptance'].includes(selectedStage) && <div className="mt-4 flex flex-wrap justify-end"><Button asChild><Link href={selectedStage === 'service_report' ? '/planner/service-reports' : '/planner/site-acceptance'}>Open {stageLabel(selectedStage)} directory</Link></Button></div>}
+                            </section>
+                        )}
 
-                        <section className="rounded-lg border bg-card p-5">
-                            <h2 className="flex items-center gap-2 text-sm font-semibold">
-                                {selected.status === 'on_hold' || options.stages.findIndex(s => s.value === selected.current_stage) < options.stages.findIndex(s => s.value === 'deployment_preparation') ? <Lock size={16}/> : <ClipboardList size={16}/>}
-                                Deployment Preparation
-                            </h2>
-                            <p className="mt-2 text-sm text-muted-foreground">
-                                {selected.status === 'on_hold' ? 'Blocked until the project hold is resolved.' : selected.current_stage === 'deployment_preparation' ? 'Material fulfillment stage completed. Deployment preparation is ready; scheduling and worker assignment are not yet implemented.' : options.stages.findIndex(s => s.value === selected.current_stage) > options.stages.findIndex(s => s.value === 'deployment_preparation') ? 'Project has progressed beyond deployment preparation.' : 'Awaiting completion of material requisition and release.'}
-                            </p>
-                        </section>
-
+                        </>}
                         {/* PROJECT INFORMATION */}
+                        {(detailsTab === 'information' || selectedStage === 'registration') && (
 
-                        <section className="rounded-lg border bg-card p-5 text-card-foreground">
+                        <section className="min-w-0 rounded-lg border bg-card p-3 sm:p-5 text-card-foreground">
 
                             <div className="mb-5">
                                 <h2 className="text-base font-semibold">
@@ -501,7 +539,7 @@ export default function PlannerProjects() {
                                 className="grid gap-3"
                                 style={{
                                     gridTemplateColumns:
-                                        'repeat(auto-fit, minmax(200px, 1fr))',
+                                        'repeat(auto-fit, minmax(min(200px, 100%), 1fr))',
                                 }}
                             >
                                 {Object.keys(emptyProject).map(
@@ -535,6 +573,20 @@ export default function PlannerProjects() {
                             <div className="mt-5 border-t pt-4 text-xs text-muted-foreground">
                                 Registered by:{' '}
                                 {selected.creator?.name ?? '—'}
+                            </div>
+                        </section>
+                        )}
+                        <section className="min-w-0 rounded-lg border bg-card p-3 sm:p-5">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <p className="text-xs text-muted-foreground">Selected requirement</p>
+                                    <p className="text-sm font-semibold">{stageLabel(selectedStage ?? selected.current_stage)}</p>
+                                    <p className="mt-1 text-xs text-muted-foreground">{nextStage ? `Next: ${stageLabel(nextStage)}` : 'Final completion requires project closeout.'}</p>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Button variant="outline" type="button" disabled={viewIndex <= 0} onClick={() => selectStage(workspaceStages[viewIndex - 1])}><ArrowLeft size={16}/> Previous</Button>
+                                    <Button type="button" disabled={!nextStage} onClick={() => { if (nextStage) selectStage(nextStage); }}>Next <ArrowRight size={16}/></Button>
+                                </div>
                             </div>
                         </section>
                     </div>
@@ -644,7 +696,7 @@ export default function PlannerProjects() {
                                     <option value="all">All Classifications</option><option value="internal">Internal</option><option value="external">External</option>
                                 </select>
                                 <select aria-label="Lifecycle stage" value={stage} onChange={e => setStage(e.target.value)} className="h-9 rounded-md border border-input bg-background px-3 text-xs">
-                                    <option value="all">All Stages</option>{options.stages?.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                                    <option value="all">All Stages</option>{workspaceStages.map(s => <option key={s} value={s}>{stageLabel(s)}</option>)}
                                 </select>
                                 {(search ||
                                     statusFilter !== 'all' || classification !== 'all' || stage !== 'all') && (
@@ -973,13 +1025,35 @@ function ProjectActions({onView,onEdit}: {onView:()=>void;onEdit:()=>void}) {
     </details>;
 }
 
-function DocumentationStatus({ ready }: { ready?: boolean }) {
-    return <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium ${ready ? 'border-emerald-500/20 text-emerald-600 dark:text-emerald-400' : 'border-amber-500/20 text-amber-600 dark:text-amber-400'}`}>
-        {ready ? <CheckCircle2 size={13}/> : <Clock size={13}/>}
-        {ready === undefined ? 'Unknown' : ready ? 'Available' : 'Pending'}
-    </span>;
+function DesignDocumentation({ project }: { project: Project }) {
+    const summary = project.design_documentation;
+    const [review, setReview] = useState<{ file: DesignFile; status: 'verified' | 'returned' } | null>(null);
+    const form = useForm({ review_status: 'verified', review_remarks: '' });
+    const handover = useForm({});
+    const base = `/planner/projects/${project.id}`;
+    const locked = project.status === 'completed';
+    function openReview(file: DesignFile, status: 'verified' | 'returned') {
+        form.clearErrors();
+        form.setData({ review_status: status, review_remarks: '' });
+        setReview({ file, status });
+    }
+    function submit(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        if (!review || form.processing || (review.status === 'returned' && !form.data.review_remarks.trim())) return;
+        form.post(`${base}/documents/${review.file.id}/review`, { preserveScroll: true, onSuccess: () => setReview(null) });
+    }
+    return <section className="min-w-0 space-y-4 rounded-lg border bg-card p-3 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-sm font-semibold">Design Documentation</h2><p className="mt-1 text-xs text-muted-foreground">Review Survey &amp; Design deliverables for this project.</p></div><Button variant="outline" size="sm" onClick={() => router.reload({ only: ['projects'] })}><RefreshCw size={14}/> Refresh</Button></div>
+        {!summary ? <p className="text-sm text-muted-foreground">Document checklist unavailable. Verify the Planner controller.</p> : <>
+            <div className="grid grid-cols-2 gap-3"><InfoCard label="Available" value={`${summary.available_count}/${summary.required_count}`}/><InfoCard label="Verified" value={`${summary.verified_count}/${summary.required_count}`}/></div>
+            <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-[#11166B]" style={{ width: `${summary.completion_percentage}%` }}/></div>
+            <DesignDocumentManager projectId={project.id} documents={summary.checklist.flatMap(item=>item.documents)} role="planner" locked={locked} onReview={(file,status)=>openReview({...file,review_status:file.review_status ?? "pending"},status)}/>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"><div><p className="text-sm font-medium">{project.design_handover_accepted ? 'Handover accepted' : 'Design Handover'}</p><p className="text-xs text-muted-foreground">All required documents must be verified before acceptance.</p></div><Button disabled={!project.can_accept_design_handover || handover.processing || form.processing} onClick={() => { if (window.confirm('Accept this verified design package?')) handover.post(`${base}/design-handover/accept`, { preserveScroll: true }); }}>Accept Handover</Button></div>
+            {Object.entries(handover.errors).map(([key, error]) => <p key={key} role="alert" className="text-xs text-red-600">{String(error)}</p>)}
+        </>}
+        {review && <form onSubmit={submit} className="space-y-3 rounded-md border p-4"><h3 className="text-sm font-semibold">{review.status === 'verified' ? 'Verify document' : 'Return for correction'}</h3><p className="break-all text-xs text-muted-foreground">{review.file.original_name}</p><label className="block text-sm">Review remarks {review.status === 'returned' ? '(Required)' : '(Optional)'}<textarea className="mt-1 w-full rounded-md border bg-background p-2 text-sm" rows={3} maxLength={2000} required={review.status === 'returned'} value={form.data.review_remarks} onChange={e => form.setData('review_remarks', e.target.value)} disabled={form.processing}/></label>{Object.entries(form.errors).map(([key,error]) => <p key={key} role="alert" className="text-xs text-red-600">{String(error)}</p>)}<div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={form.processing} onClick={() => setReview(null)}>Cancel</Button><Button type="submit" disabled={form.processing || (review.status === 'returned' && !form.data.review_remarks.trim())}>Confirm</Button></div></form>}
+    </section>;
 }
-
 
 function cleanHoldReason(reason: string | null): string | null {
     return reason?.replace(/^\[WAREHOUSE_MATERIALS\]\s*/, '') || null;
@@ -1007,4 +1081,41 @@ function ProjectHoldNotice({ project, statuses }: { project: Project; statuses: 
             {warehouse && <div className="flex justify-end"><Button variant="outline" asChild><Link href={`/planner/projects/${project.id}/requisitions`}><ClipboardList size={16}/> View Material Requisitions</Link></Button></div>}
         </section>
     );
+}
+
+function EmbeddedRequisitions({project}: {project: Project}) {
+    const data = project.requisition_workspace;
+    const [creating, setCreating] = useState(false);
+    const [editing, setEditing] = useState<number | null>(null);
+    const [cancelling, setCancelling] = useState<number | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const edit = useForm({required_date:'', remarks:'', items: [] as {project_bom_item_id:number; requested_quantity:string; remarks:string}[]});
+    const cancel = useForm({reason:''});
+    const base = `/planner/projects/${project.id}/requisitions`;
+    const locked = project.status === 'completed';
+    const context = {id:project.id, project_code:project.project_code ?? '', project_name:project.project_name ?? '', status:project.status, current_stage:project.current_stage};
+    if (!data) return <p className="text-sm text-muted-foreground">Material requisition workspace unavailable.</p>;
+    function action(id:number, kind:'submit'|'delete') {
+        if (!window.confirm(kind === 'submit' ? 'Submit this draft to Warehouse?' : 'Delete this draft?')) return;
+        setError(''); setBusy(true);
+        const options = {preserveScroll:true, onFinish:()=>setBusy(false), onError:(errors:Record<string,string>)=>setError(Object.values(errors).join(' '))};
+        if (kind === 'submit') router.post(`${base}/${id}/submit`, {}, options); else router.delete(`${base}/${id}`, options);
+    }
+    return <section className="min-w-0 space-y-4 rounded-lg border bg-card p-3 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-semibold">Material Requisition</h2><p className="text-xs text-muted-foreground">Prepare requests and monitor Warehouse fulfillment.</p></div><div className="flex gap-2"><Button variant="outline" size="sm" onClick={()=>router.reload({only:['projects']})}><RefreshCw size={14}/> Refresh</Button><Button size="sm" disabled={locked || !data.can_create || creating || editing!==null || busy} onClick={()=>setCreating(true)}><Plus size={14}/> New Requisition</Button></div></div>
+        {!data.can_create && <p className="rounded-md border p-3 text-sm text-muted-foreground">New requests are unavailable until project eligibility requirements are met.</p>}
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        {creating && data.can_create && !locked && <MaterialRequisitionForm project={context} materials={data.materials} embedded onCancel={()=>setCreating(false)} onSaved={()=>setCreating(false)}/>}
+        {!data.requisitions.length && <p className="rounded-md border border-dashed p-5 text-center text-sm text-muted-foreground">No material requisitions yet.</p>}
+        {data.requisitions.map(r=><article key={r.id} className="space-y-3 rounded-lg border p-3">
+            <div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-semibold text-sm">{r.requisition_code}</h3><p className="text-xs text-muted-foreground">Required: {r.required_date?.slice(0,10) || 'Not specified'}</p></div><StatusBadge status={r.status} label={r.status.replaceAll('_',' ')}/></div>
+            <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-xs"><thead className="border-b bg-muted/50"><tr>{['Material','Requested','Available','Allocated','Released','Status'].map(h=><th key={h} className="p-2">{h}</th>)}</tr></thead><tbody className="divide-y">{r.items.map(i=><tr key={i.id}><td className="p-2"><p className="font-medium">{i.description}</p><p className="text-muted-foreground">{i.material_code || 'No code'} · {i.unit}</p></td><td className="p-2">{i.requested_quantity}</td><td className="p-2">{i.available_quantity ?? '—'}</td><td className="p-2">{i.allocated_quantity}</td><td className="p-2">{(i.allocations ?? []).reduce((sum,a)=>sum+Number(a.released_quantity),0).toFixed(4).replace(/\.?0+$/,'') || '0'}</td><td className="p-2">{i.availability_status.replaceAll('_',' ')}</td></tr>)}</tbody></table></div>
+            {r.remarks && <p className="text-xs whitespace-pre-wrap">Remarks: {r.remarks}</p>}{r.warehouse_remarks && <p className="text-xs whitespace-pre-wrap">Warehouse: {r.warehouse_remarks}</p>}
+            {!locked && r.status==='draft' && <div className="flex flex-wrap justify-end gap-2"><Button variant="outline" size="sm" disabled={!data.can_create || busy || creating || editing!==null} onClick={()=>{edit.clearErrors();edit.setData({required_date:r.required_date?.slice(0,10) ?? '',remarks:r.remarks ?? '',items:r.items.map(i=>({project_bom_item_id:i.project_bom_item_id,requested_quantity:String(i.requested_quantity),remarks:i.remarks ?? ''}))});setEditing(r.id);}}>Edit Draft</Button><Button variant="outline" size="sm" disabled={busy || editing!==null} onClick={()=>action(r.id,'delete')}>Delete Draft</Button><Button size="sm" disabled={!data.can_create || busy || editing!==null} onClick={()=>action(r.id,'submit')}>Submit to Warehouse</Button></div>}
+            {!locked && ['draft','submitted'].includes(r.status) && <Button variant="outline" size="sm" disabled={busy || editing!==null} onClick={()=>{cancel.reset();cancel.clearErrors();setCancelling(r.id);}}>Cancel Requisition</Button>}
+            {editing===r.id && <form className="space-y-3 border-t pt-3" onSubmit={e=>{e.preventDefault();edit.put(`${base}/${r.id}`,{preserveScroll:true,onSuccess:()=>setEditing(null)});}}><label className="block text-sm">Required date<Input type="date" value={edit.data.required_date} onChange={e=>edit.setData('required_date',e.target.value)}/></label>{edit.data.items.map((i,index)=><div key={i.project_bom_item_id} className="flex flex-wrap items-center gap-2"><span className="flex-1 text-xs">{data.materials.find(m=>m.id===i.project_bom_item_id)?.description ?? r.items.find(m=>m.project_bom_item_id===i.project_bom_item_id)?.description}</span><Input className="w-28" type="number" min="0.0001" step="0.0001" value={i.requested_quantity} onChange={e=>edit.setData('items',edit.data.items.map((x,j)=>j===index?{...x,requested_quantity:e.target.value}:x))}/><Button type="button" variant="outline" size="sm" onClick={()=>edit.setData('items',edit.data.items.filter((_,j)=>j!==index))}>Remove</Button></div>)}<select className="w-full rounded border bg-background p-2 text-sm" value="" onChange={e=>{const m=data.materials.find(m=>m.id===Number(e.target.value));if(m)edit.setData('items',[...edit.data.items,{project_bom_item_id:m.id,requested_quantity:m.remaining_quantity,remarks:''}]);}}><option value="">Add BOM material</option>{data.materials.filter(m=>m.can_request&&!edit.data.items.some(i=>i.project_bom_item_id===m.id)).map(m=><option key={m.id} value={m.id}>{m.description}</option>)}</select><textarea className="w-full rounded border bg-background p-2 text-sm" value={edit.data.remarks} onChange={e=>edit.setData('remarks',e.target.value)}/>{Object.entries(edit.errors).map(([k,v])=><p key={k} className="text-xs text-red-600">{String(v)}</p>)}<div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={edit.processing} onClick={()=>setEditing(null)}>Cancel</Button><Button type="submit" disabled={edit.processing || !edit.data.items.length}>Save Draft</Button></div></form>}
+            {cancelling===r.id && <form className="space-y-2" onSubmit={e=>{e.preventDefault();cancel.post(`${base}/${r.id}/cancel`,{preserveScroll:true,onSuccess:()=>setCancelling(null)});}}><label className="block text-sm">Cancellation reason<textarea required className="w-full rounded border bg-background p-2" value={cancel.data.reason} onChange={e=>cancel.setData('reason',e.target.value)}/></label>{Object.entries(cancel.errors).map(([k,v])=><p key={k} className="text-xs text-red-600">{String(v)}</p>)}<Button type="button" variant="outline" onClick={()=>setCancelling(null)}>Back</Button> <Button type="submit" disabled={cancel.processing || !cancel.data.reason.trim()}>Confirm Cancellation</Button></form>}
+        </article>)}
+    </section>;
 }

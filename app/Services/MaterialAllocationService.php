@@ -2,12 +2,11 @@
 
 namespace App\Services;
 
-use App\Enums\ProjectStage;
 use App\Models\Inventory;
-use App\Models\Project;
 use App\Models\MaterialAllocation;
 use App\Models\MaterialRequisition;
 use App\Models\MaterialRequisitionItem;
+use App\Models\Project;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -103,7 +102,7 @@ class MaterialAllocationService
             foreach ($requirements as $materialId => $quantity) {
                 $inventory = $inventories->get($materialId);
 
-                if (!$inventory) {
+                if (! $inventory) {
                     $this->fail(
                         'One or more materials have no inventory record.'
                     );
@@ -200,7 +199,7 @@ class MaterialAllocationService
                 ->lockForUpdate()
                 ->first();
 
-            if (!$inventory) {
+            if (! $inventory) {
                 $this->fail(
                     'No inventory record exists for this material.'
                 );
@@ -410,7 +409,7 @@ class MaterialAllocationService
                 );
             }
 
-            if (!$allocation->canRelease($quantity)) {
+            if (! $allocation->canRelease($quantity)) {
                 $this->fail(
                     'Release exceeds remaining reserved stock.'
                 );
@@ -488,16 +487,7 @@ class MaterialAllocationService
                 );
             }
 
-            if (
-                $project->current_stage !==
-                ProjectStage::MaterialRequisition
-            ) {
-                $this->fail(
-                    'Allocation cancellation requires lifecycle review.'
-                );
-            }
-
-            if (!$allocation->canCancel($quantity)) {
+            if (! $allocation->canCancel($quantity)) {
                 $this->fail(
                     'Cancellation exceeds remaining reserved stock.'
                 );
@@ -592,8 +582,7 @@ class MaterialAllocationService
             $requisition->update([
                 'status' => 'allocated',
 
-                'allocated_at' =>
-                    $requisition->allocated_at ?? now(),
+                'allocated_at' => $requisition->allocated_at ?? now(),
             ]);
         }
     }
@@ -609,15 +598,6 @@ class MaterialAllocationService
         if ($project->isCompleted()) {
             $this->fail(
                 'Completed projects cannot receive allocations.'
-            );
-        }
-
-        if (
-            $project->current_stage !==
-            ProjectStage::MaterialRequisition
-        ) {
-            $this->fail(
-                'The project is not at the Material Requisition stage.'
             );
         }
 
@@ -639,9 +619,9 @@ class MaterialAllocationService
         MaterialRequisitionItem $item
     ): void {
         if (
-            !$item->is_verified ||
+            ! $item->is_verified ||
             $item->is_manual_pr ||
-            !$item->material_id
+            ! $item->material_id
         ) {
             $this->fail(
                 ($item->material_code ?? 'Unknown material')
@@ -656,8 +636,8 @@ class MaterialAllocationService
         $material = $inventory->material;
 
         if (
-            !$material ||
-            !$material->is_active ||
+            ! $material ||
+            ! $material->is_active ||
             $material->requires_review
         ) {
             $this->fail(
@@ -774,7 +754,7 @@ class MaterialAllocationService
         $quantity = trim($quantity);
 
         if (
-            !preg_match(
+            ! preg_match(
                 '/^\d{1,11}(?:\.\d{1,4})?$/',
                 $quantity
             ) ||

@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -181,8 +181,7 @@ class Inventory extends Model
                     )
                     ->orWhereHas(
                         'material',
-                        fn (Builder $materialQuery) =>
-                            $materialQuery->search($search)
+                        fn (Builder $materialQuery) => $materialQuery->search($search)
                     );
             }
         );
@@ -203,7 +202,7 @@ class Inventory extends Model
 
     public function canAllocate(string $quantity): bool
     {
-        if (!preg_match(
+        if (! preg_match(
             '/^\d{1,11}(?:\.\d{1,4})?$/',
             $quantity
         )) {
@@ -222,7 +221,7 @@ class Inventory extends Model
     public function shortageQuantity(
         string $requested
     ): string {
-        if (!preg_match(
+        if (! preg_match(
             '/^\d{1,11}(?:\.\d{1,4})?$/',
             $requested
         )) {
@@ -262,23 +261,22 @@ class Inventory extends Model
             default => 'Unknown',
         };
     }
-    
+
     // ==========================================
-// STOCK MOVEMENT HISTORY
-// ==========================================
+    // STOCK MOVEMENT HISTORY
+    // ==========================================
 
-public function stockMovements(): HasMany
-{
-    return $this->hasMany(
-        StockMovement::class
-    );
-}
+    public function stockMovements(): HasMany
+    {
+        return $this->hasMany(
+            StockMovement::class
+        );
+    }
 
-public function allocations(): HasMany
-{
-    return $this->hasMany(
-        MaterialAllocation::class
-    );
-}
-
+    public function allocations(): HasMany
+    {
+        return $this->hasMany(
+            MaterialAllocation::class
+        );
+    }
 }

@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class MaterialAllocation extends Model
@@ -130,8 +130,7 @@ class MaterialAllocation extends Model
         return match ($this->status) {
             'reserved' => 'Reserved',
 
-            'partially_released' =>
-                'Partially Released',
+            'partially_released' => 'Partially Released',
 
             'released' => 'Released',
 
@@ -278,7 +277,7 @@ class MaterialAllocation extends Model
     ): bool {
         $quantity = trim($quantity);
 
-        if (!preg_match(
+        if (! preg_match(
             '/^\d{1,11}(?:\.\d{1,4})?$/',
             $quantity
         )) {

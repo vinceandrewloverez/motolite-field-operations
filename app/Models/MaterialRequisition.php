@@ -2,12 +2,11 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-
 
 class MaterialRequisition extends Model
 {
@@ -167,12 +166,11 @@ class MaterialRequisition extends Model
         };
     }
 
-        public function allocations(): HasMany
+    public function allocations(): HasMany
     {
         return $this->hasMany(
             MaterialAllocation::class,
             'material_requisition_item_id'
         );
     }
-
 }

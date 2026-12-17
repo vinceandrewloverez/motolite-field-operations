@@ -2,8 +2,8 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -102,7 +102,7 @@ return new class extends Migration
             $table->index('allocated_at');
         });
 
-        DB::statement("
+        DB::statement('
             ALTER TABLE material_allocations
             ADD CONSTRAINT chk_allocation_quantities
             CHECK (
@@ -113,7 +113,7 @@ return new class extends Migration
                     released_quantity + cancelled_quantity
                 ) <= allocated_quantity
             )
-        ");
+        ');
     }
 
     public function down(): void

@@ -12,7 +12,10 @@ enum ProjectStage: string
     case Attendance = 'attendance';
     case ToolboxTalk = 'toolbox_talk';
     case ServiceReport = 'service_report';
+
+    // Legacy stage retained for existing database records.
     case DailyOperations = 'daily_operations';
+
     case SiteAcceptance = 'site_acceptance';
     case ProjectCloseout = 'project_closeout';
     case Completed = 'completed';
@@ -48,6 +51,7 @@ enum ProjectStage: string
 
             self::DesignDocumentation => [
                 'designer',
+                'project_planner',
             ],
 
             self::MaterialRequisition => [
@@ -55,8 +59,12 @@ enum ProjectStage: string
                 'warehouseman',
             ],
 
+            self::ToolboxTalk => [
+                'project_planner',
+                'foreman',
+            ],
+
             self::Attendance,
-            self::ToolboxTalk,
             self::ServiceReport,
             self::DailyOperations,
             self::SiteAcceptance => [
@@ -65,12 +73,34 @@ enum ProjectStage: string
         };
     }
 
+    public static function workflowStages(): array
+    {
+        return array_values(
+            array_filter(
+                self::cases(),
+                fn (self $stage) =>
+                    $stage !== self::DailyOperations
+            )
+        );
+    }
+
     public function next(): ?self
     {
-        $stages = self::cases();
+        // Support existing projects in the legacy stage.
+        if ($this === self::DailyOperations) {
+            return self::SiteAcceptance;
+        }
 
-        $index = array_search($this, $stages, true);
+        $stages = self::workflowStages();
 
-        return $stages[$index + 1] ?? null;
+        $index = array_search(
+            $this,
+            $stages,
+            true
+        );
+
+        return $index === false
+            ? null
+            : ($stages[$index + 1] ?? null);
     }
 }

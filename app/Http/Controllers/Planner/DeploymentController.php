@@ -21,37 +21,24 @@ class DeploymentController extends Controller
 {
     public function index(Project $project)
     {
-        return Inertia::render(
-            'planner/deployments/index',
-            [
-                'project' => $project,
+        return Inertia::render('planner/deployments/index', [
+            'project' => $project,
+            ...$this->workspaceData($project),
+        ]);
+    }
 
-                'deployments' => $project
-                    ->deployments()
-                    ->with([
-                        'foreman:id,name',
-                        'preparer:id,name',
-                        'workers',
-                    ])
-                    ->latest()
-                    ->get(),
-
-                'foremen' => User::query()
-                    ->where('role', 'foreman')
-                    ->orderBy('name')
-                    ->get(['id', 'name']),
-
-                'workers' => Worker::active()
-                    ->orderBy('last_name')
-                    ->orderBy('first_name')
-                    ->get(),
-
-                'permissions' => [
-                    'can_prepare' =>
-                        $project->canPrepareDeployment(),
-                ],
-            ]
-        );
+    public function workspaceData(Project $project): array
+    {
+        return [
+            'deployments' => $project->deployments()
+                ->with(['foreman:id,name', 'preparer:id,name', 'workers'])
+                ->latest()->get(),
+            'foremen' => User::query()->where('role', 'foreman')
+                ->orderBy('name')->get(['id', 'name']),
+            'workers' => Worker::active()->orderBy('last_name')
+                ->orderBy('first_name')->get(),
+            'permissions' => ['can_prepare' => $project->canPrepareDeployment()],
+        ];
     }
 
     public function store(
@@ -87,6 +74,7 @@ class DeploymentController extends Controller
                 'prepared_by' => $request->user()->id,
             ]);
 
+            $this->validateWorkingDates($deployment);
             $deployment->status = 'draft';
             $deployment->save();
 
@@ -106,7 +94,7 @@ class DeploymentController extends Controller
 
         return back()->with(
             'success',
-            'Deployment preparation saved.'
+            'Deployment draft saved.'
         );
     }
 
@@ -133,15 +121,15 @@ class DeploymentController extends Controller
 
             $this->ensureEligible($project);
 
-            if (!$deployment->isDraft()) {
+            if (! $deployment->isDraft()) {
                 $this->fail(
                     'Only draft deployments can be edited.'
                 );
             }
 
-            $deployment->update(
-                $this->deploymentFields($validated)
-            );
+            $deployment->fill($this->deploymentFields($validated));
+            $this->validateWorkingDates($deployment);
+            $deployment->save();
 
             $this->syncWorkers(
                 $deployment,
@@ -152,7 +140,7 @@ class DeploymentController extends Controller
 
         return back()->with(
             'success',
-            'Deployment preparation updated.'
+            'Deployment draft updated.'
         );
     }
 
@@ -180,13 +168,17 @@ class DeploymentController extends Controller
 
             $this->ensureEligible($project);
 
-            if (!$deployment->isDraft()) {
+            if ($project->isOnHold() || $project->current_stage !== ProjectStage::DeploymentPreparation) {
+                $this->fail('Deployment drafts can be prepared now, but confirmation requires material readiness and resolution of any project hold.');
+            }
+
+            if (! $deployment->isDraft()) {
                 $this->fail(
                     'This deployment is no longer a draft.'
                 );
             }
 
-            if (!$deployment->hasCompleteSchedule()) {
+            if (! $deployment->hasCompleteSchedule()) {
                 $this->fail(
                     'Complete the deployment schedule first.'
                 );
@@ -197,7 +189,7 @@ class DeploymentController extends Controller
                 ->lockForUpdate()
                 ->find($deployment->foreman_id);
 
-            if (!$foreman) {
+            if (! $foreman) {
                 $this->fail(
                     'Assign a valid Foreman first.'
                 );
@@ -216,7 +208,7 @@ class DeploymentController extends Controller
             if (
                 $workers->isEmpty() ||
                 $workers->contains(
-                    fn ($worker) => !$worker->is_active
+                    fn ($worker) => ! $worker->is_active
                 )
             ) {
                 $this->fail(
@@ -224,7 +216,15 @@ class DeploymentController extends Controller
                 );
             }
 
-            if (!$deployment->hasCompleteRequirements()) {
+            if (! $deployment->hasValidWorkingDates()) {
+                $this->fail('Select valid working dates within the deployment period.');
+            }
+
+            if (! $deployment->hasCompleteTransportDetails()) {
+                $this->fail('Complete transportation details or select not required.');
+            }
+
+            if (! $deployment->hasCompleteRequirements()) {
                 $this->fail(
                     'Complete all deployment requirements.'
                 );
@@ -257,18 +257,15 @@ class DeploymentController extends Controller
 
                 'from_stage' => $previousStage->value,
 
-                'to_stage' =>
-                    ProjectStage::Deployment->value,
+                'to_stage' => ProjectStage::Deployment->value,
 
                 'from_status' => $previousStatus->value,
 
-                'to_status' =>
-                    ProjectStatus::Mobilizing->value,
+                'to_status' => ProjectStatus::Mobilizing->value,
 
                 'action' => 'advanced',
 
-                'remarks' =>
-                    'Deployment preparation confirmed. '
+                'remarks' => 'Deployment preparation confirmed. '
                     .'Personnel and schedule finalized.',
             ]);
         }, 3);
@@ -303,6 +300,16 @@ class DeploymentController extends Controller
                     ['after_or_equal:deployment_date']
                 ),
             ],
+
+            'working_dates' => ['sometimes', 'nullable', 'array'],
+            'working_dates.*' => [
+                'required', 'date_format:Y-m-d', 'distinct',
+                'after_or_equal:deployment_date',
+                'before_or_equal:target_completion_date',
+            ],
+            'vehicle_type' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'vehicle_plate_number' => ['sometimes', 'nullable', 'string', 'max:30'],
+            'driver_name' => ['sometimes', 'nullable', 'string', 'max:150'],
 
             'call_time' => [
                 'nullable',
@@ -355,6 +362,14 @@ class DeploymentController extends Controller
     ): array {
         unset($validated['worker_ids']);
 
+        if (isset($validated['working_dates'])) {
+            sort($validated['working_dates']);
+        }
+        if (($validated['vehicle_type'] ?? null) === 'not_required') {
+            $validated['vehicle_plate_number'] = null;
+            $validated['driver_name'] = null;
+        }
+
         return $validated;
     }
 
@@ -372,7 +387,7 @@ class DeploymentController extends Controller
         if (
             $workers->count() !== count($workerIds) ||
             $workers->contains(
-                fn ($worker) => !$worker->is_active
+                fn ($worker) => ! $worker->is_active
             )
         ) {
             $this->fail(
@@ -426,40 +441,41 @@ class DeploymentController extends Controller
                 $deployment->deployment_date
             );
 
-        if (
-            (clone $conflicts)
-                ->where(
-                    'foreman_id',
-                    $deployment->foreman_id
-                )
-                ->exists()
-        ) {
-            $this->fail(
-                'The assigned Foreman has a conflicting deployment.'
-            );
-        }
+        // Legacy schedules without explicit dates conservatively reserve
+        // their entire original date range.
+        $dates = $deployment->scheduledWorkingDates();
+        $candidates = $conflicts->with('workers')->get();
+        foreach ($candidates as $other) {
+            $overlap = $other->hasValidWorkingDates()
+                ? array_intersect($dates, $other->scheduledWorkingDates()) !== []
+                : collect($dates)->contains(fn ($date) => $date >= $other->deployment_date->format('Y-m-d')
+                    && $date <= $other->target_completion_date->format('Y-m-d'));
 
-        if (
-            (clone $conflicts)
-                ->whereHas(
-                    'workers',
-                    fn ($query) => $query->whereIn(
-                        'workers.id',
-                        $workerIds
-                    )
-                )
-                ->exists()
-        ) {
-            $this->fail(
-                'One or more workers have conflicting deployments.'
-            );
+            if (! $overlap) {
+                continue;
+            }
+            if ((int) $other->foreman_id === (int) $deployment->foreman_id) {
+                $this->fail('The assigned Foreman has a conflicting working date.');
+            }
+            if (array_intersect($workerIds, $other->workers->pluck('id')->all()) !== []) {
+                $this->fail('One or more workers have conflicting working dates.');
+            }
+        }
+    }
+
+    private function validateWorkingDates(Deployment $deployment): void
+    {
+        if ($deployment->working_dates !== null
+            && $deployment->working_dates !== []
+            && ! $deployment->hasValidWorkingDates()) {
+            $this->fail('Working dates must fall within the deployment period.');
         }
     }
 
     private function ensureEligible(
         Project $project
     ): void {
-        if (!$project->canPrepareDeployment()) {
+        if (! $project->canPrepareDeployment()) {
             $this->fail(
                 'This project is not eligible for deployment preparation.'
             );

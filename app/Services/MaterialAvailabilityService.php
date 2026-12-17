@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\ProjectStage;
 use App\Models\Inventory;
 use App\Models\Material;
 use App\Models\MaterialRequisition;
@@ -131,8 +130,7 @@ class MaterialAvailabilityService
 
                         'availability_status' => 'allocated',
 
-                        'warehouse_remarks' =>
-                            'Required quantity has been allocated.',
+                        'warehouse_remarks' => 'Required quantity has been allocated.',
                     ]);
 
                     $anySatisfied = true;
@@ -148,11 +146,9 @@ class MaterialAvailabilityService
                     $item->update([
                         'available_quantity' => null,
 
-                        'availability_status' =>
-                            'manual_procurement',
+                        'availability_status' => 'manual_procurement',
 
-                        'warehouse_remarks' =>
-                            'Requires separate procurement processing.',
+                        'warehouse_remarks' => 'Requires separate procurement processing.',
                     ]);
 
                     $allSatisfied = false;
@@ -169,21 +165,19 @@ class MaterialAvailabilityService
                 );
 
                 if (
-                    !$item->is_verified ||
-                    !$material ||
-                    !$material->is_active ||
+                    ! $item->is_verified ||
+                    ! $material ||
+                    ! $material->is_active ||
                     $material->requires_review
                 ) {
                     $item->update([
                         'available_quantity' => null,
 
-                        'availability_status' =>
-                            'requires_review',
+                        'availability_status' => 'requires_review',
 
-                        'warehouse_remarks' =>
-                            $this->reviewMessage(
-                                $item->validation_status
-                            ),
+                        'warehouse_remarks' => $this->reviewMessage(
+                            $item->validation_status
+                        ),
                     ]);
 
                     $allSatisfied = false;
@@ -211,11 +205,9 @@ class MaterialAvailabilityService
                     $item->update([
                         'available_quantity' => null,
 
-                        'availability_status' =>
-                            'requires_review',
+                        'availability_status' => 'requires_review',
 
-                        'warehouse_remarks' =>
-                            'Requested unit does not match '
+                        'warehouse_remarks' => 'Requested unit does not match '
                             .'the Material Master unit.',
                     ]);
 
@@ -232,15 +224,13 @@ class MaterialAvailabilityService
                     $item->material_id
                 );
 
-                if (!$inventory) {
+                if (! $inventory) {
                     $item->update([
                         'available_quantity' => null,
 
-                        'availability_status' =>
-                            'unavailable',
+                        'availability_status' => 'unavailable',
 
-                        'warehouse_remarks' =>
-                            'Inventory balance has not been recorded.',
+                        'warehouse_remarks' => 'Inventory balance has not been recorded.',
                     ]);
 
                     $allSatisfied = false;
@@ -392,8 +382,7 @@ class MaterialAvailabilityService
 
                 'reviewed_at' => now(),
 
-                'warehouse_remarks' =>
-                    $remarks
+                'warehouse_remarks' => $remarks
                     ?? $requisition->warehouse_remarks,
             ]);
 
@@ -422,23 +411,13 @@ class MaterialAvailabilityService
             );
         }
 
-        if (
-            $project->current_stage !==
-            ProjectStage::MaterialRequisition
-        ) {
-            $this->fail(
-                'The project is not at the '
-                .'Material Requisition stage.'
-            );
-        }
-
         if ($requisition->submitted_at === null) {
             $this->fail(
                 'This requisition has not been submitted.'
             );
         }
 
-        if (!in_array(
+        if (! in_array(
             $requisition->status,
             [
                 'under_review',
@@ -463,29 +442,21 @@ class MaterialAvailabilityService
         ?string $status
     ): string {
         return match ($status) {
-            'pending_master' =>
-                'Material is pending official Material Master verification.',
+            'pending_master' => 'Material is pending official Material Master verification.',
 
-            'description_mismatch' =>
-                'Material description requires verification.',
+            'description_mismatch' => 'Material description requires verification.',
 
-            'unit_mismatch' =>
-                'Material unit requires verification.',
+            'unit_mismatch' => 'Material unit requires verification.',
 
-            'unknown_code' =>
-                'Material code was not found in the Material Master.',
+            'unknown_code' => 'Material code was not found in the Material Master.',
 
-            'missing_code' =>
-                'Material code must be provided.',
+            'missing_code' => 'Material code must be provided.',
 
-            'inactive' =>
-                'Material is inactive in the Material Master.',
+            'inactive' => 'Material is inactive in the Material Master.',
 
-            'invalid_data' =>
-                'Material information contains invalid data.',
+            'invalid_data' => 'Material information contains invalid data.',
 
-            default =>
-                'Material requires verification before stock allocation.',
+            default => 'Material requires verification before stock allocation.',
         };
     }
 
@@ -496,7 +467,7 @@ class MaterialAvailabilityService
     private function formatQuantity(
         string $quantity
     ): string {
-        if (!str_contains($quantity, '.')) {
+        if (! str_contains($quantity, '.')) {
             return $quantity;
         }
 

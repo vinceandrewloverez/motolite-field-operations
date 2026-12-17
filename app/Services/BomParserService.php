@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
-use PhpOffice\PhpSpreadsheet\IOFactory;
 use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class BomParserService
 {
@@ -164,8 +164,8 @@ class BomParserService
                 // ======================================
 
                 if (
-                    !is_numeric($quantity) ||
-                    !is_finite((float) $quantity) ||
+                    ! is_numeric($quantity) ||
+                    ! is_finite((float) $quantity) ||
                     (float) $quantity <= 0 ||
                     (float) $quantity > 99999999999.9999 ||
                     round((float) $quantity, 4) <= 0

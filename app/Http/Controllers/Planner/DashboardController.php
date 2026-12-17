@@ -70,7 +70,7 @@ class DashboardController extends Controller
         $upcomingDeadlines = $projects->filter(function ($project) {
             return $project['target_date'] !== null
                 && $project['status'] !== 'completed'
-                && !$project['is_overdue'];
+                && ! $project['is_overdue'];
         })->sortBy('target_date')->take(5)->values();
 
         $overdueProjects = $projects->where('is_overdue', true)->sortBy('target_date')->values();

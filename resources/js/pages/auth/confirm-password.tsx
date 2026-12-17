@@ -8,14 +8,12 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { store } from '@/routes/password/confirm';
 
-/* @chisel-passkeys */
 import {
     index as confirmOptions,
     store as confirmStore,
 } from '@/actions/Laravel/Passkeys/Http/Controllers/PasskeyConfirmationController';
 
 import PasskeyVerify from '@/components/passkey-verify';
-/* @end-chisel-passkeys */
 
 export default function ConfirmPassword() {
     return (
@@ -34,7 +32,6 @@ export default function ConfirmPassword() {
 
                 {/* PASSKEY CONFIRMATION */}
 
-                {/* @chisel-passkeys */}
                 <PasskeyVerify
                     routes={{
                         options: confirmOptions(),
@@ -44,7 +41,6 @@ export default function ConfirmPassword() {
                     loadingLabel="Confirming identity"
                     separator="Or confirm with password"
                 />
-                {/* @end-chisel-passkeys */}
 
                 {/* PASSWORD CONFIRMATION */}
 

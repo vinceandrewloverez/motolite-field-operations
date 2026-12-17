@@ -92,8 +92,7 @@ class InventoryController extends Controller
 
             'out_of_stock' => Inventory::outOfStock()->count(),
 
-            'fully_reserved' =>
-                Inventory::fullyReserved()->count(),
+            'fully_reserved' => Inventory::fullyReserved()->count(),
 
             'not_recorded' => Material::query()
                 ->whereDoesntHave('inventory')

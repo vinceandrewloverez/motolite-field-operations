@@ -2,11 +2,11 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 class Worker extends Model
@@ -101,7 +101,7 @@ class Worker extends Model
     protected static function booted(): void
     {
         static::creating(function (Worker $worker) {
-            if (!$worker->qr_token) {
+            if (! $worker->qr_token) {
                 $worker->qr_token =
                     (string) Str::uuid();
             }
@@ -144,7 +144,7 @@ class Worker extends Model
 
     public function getPhotoUrlAttribute(): ?string
     {
-        if (!$this->photo_path) {
+        if (! $this->photo_path) {
             return null;
         }
 

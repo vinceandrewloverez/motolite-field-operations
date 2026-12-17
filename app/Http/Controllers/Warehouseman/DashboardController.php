@@ -18,32 +18,26 @@ class DashboardController extends Controller
 
             'inactive_materials' => Material::inactive()->count(),
 
-            'materials_for_review' =>
-                Material::requiresReview()->count(),
+            'materials_for_review' => Material::requiresReview()->count(),
 
-            'incoming_requisitions' =>
-                MaterialRequisition::where(
-                    'status',
-                    'submitted'
-                )->count(),
+            'incoming_requisitions' => MaterialRequisition::where(
+                'status',
+                'submitted'
+            )->count(),
 
-            'under_review' =>
-                MaterialRequisition::where(
-                    'status',
-                    'under_review'
-                )->count(),
+            'under_review' => MaterialRequisition::where(
+                'status',
+                'under_review'
+            )->count(),
 
-            'with_shortages' =>
-                MaterialRequisition::withShortages()->count(),
+            'with_shortages' => MaterialRequisition::withShortages()->count(),
 
-            'ready_for_allocation' =>
-                MaterialRequisition::where(
-                    'status',
-                    'available'
-                )->count(),
+            'ready_for_allocation' => MaterialRequisition::where(
+                'status',
+                'available'
+            )->count(),
 
-            'allocated_requisitions' =>
-                MaterialRequisition::allocated()->count(),
+            'allocated_requisitions' => MaterialRequisition::allocated()->count(),
         ];
 
         $recentRequisitions = MaterialRequisition::query()

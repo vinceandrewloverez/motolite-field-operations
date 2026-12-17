@@ -10,13 +10,12 @@ class MaterialValidationService
     // BATCH MATERIAL VALIDATION
     // ==========================================
 
-    public function validateItems(array $items): array
+    public function validateItems(array $items, bool $fillMissing = false): array
     {
         $codes = collect($items)
             ->pluck('material_code')
             ->map(fn ($code) => $this->normalizeCode($code))
-            ->filter(fn ($code) =>
-                $code !== '' && $code !== 'MANUAL PR'
+            ->filter(fn ($code) => $code !== '' && $code !== 'MANUAL PR'
             )
             ->unique()
             ->values();
@@ -38,15 +37,21 @@ class MaterialValidationService
             }
         }
 
-        return array_map(function ($item) use ($materials) {
+        return array_map(function ($item) use ($materials, $fillMissing) {
             $code = $this->normalizeCode(
                 $item['material_code'] ?? null
             );
 
-            return $this->validateItem(
-                $item,
-                $materials->get($code)
-            );
+            $material = $materials->get($code);
+            if ($fillMissing && $material && $material->is_active && ! $material->requires_review) {
+                foreach (['description', 'unit'] as $field) {
+                    if (trim((string) ($item[$field] ?? '')) === '') {
+                        $item[$field] = $material->{$field};
+                    }
+                }
+            }
+
+            return $this->validateItem($item, $material);
         }, $items);
     }
 
@@ -119,11 +124,11 @@ class MaterialValidationService
         }
 
         if (
-            !is_numeric($quantity) ||
-            !is_finite((float) $quantity) ||
+            ! is_numeric($quantity) ||
+            ! is_finite((float) $quantity) ||
             (float) $quantity <= 0 ||
             (float) $quantity > 99999999999.9999 ||
-            !preg_match(
+            ! preg_match(
                 '/^\d+(\.\d{1,4})?$/',
                 trim((string) $quantity)
             ) ||
@@ -132,7 +137,7 @@ class MaterialValidationService
             $warnings[] = 'Invalid quantity.';
         }
 
-        if (!empty($warnings)) {
+        if (! empty($warnings)) {
             $item['validation_status'] = 'invalid_data';
             $item['requires_review'] = true;
 
@@ -169,7 +174,7 @@ class MaterialValidationService
         // MATERIAL NOT FOUND
         // ======================================
 
-        if (!$material) {
+        if (! $material) {
             $item['requires_review'] = true;
 
             if (str_starts_with($code, 'G')) {
@@ -208,7 +213,7 @@ class MaterialValidationService
         // INACTIVE MATERIAL
         // ======================================
 
-        if (!$material->is_active) {
+        if (! $material->is_active) {
             $item['validation_status'] = 'inactive';
             $item['requires_review'] = true;
 

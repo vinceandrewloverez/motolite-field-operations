@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StockMovement extends Model
@@ -129,8 +129,7 @@ class StockMovement extends Model
 
             'reservation' => 'Material Reservation',
 
-            'reservation_cancellation' =>
-                'Reservation Cancellation',
+            'reservation_cancellation' => 'Reservation Cancellation',
 
             'material_release' => 'Material Release',
 
@@ -192,17 +191,15 @@ class StockMovement extends Model
                     )
                     ->orWhereHas(
                         'inventory.material',
-                        fn (Builder $materialQuery) =>
-                            $materialQuery->search($search)
+                        fn (Builder $materialQuery) => $materialQuery->search($search)
                     )
                     ->orWhereHas(
                         'requisition',
-                        fn (Builder $requisitionQuery) =>
-                            $requisitionQuery->where(
-                                'requisition_code',
-                                'like',
-                                "%{$search}%"
-                            )
+                        fn (Builder $requisitionQuery) => $requisitionQuery->where(
+                            'requisition_code',
+                            'like',
+                            "%{$search}%"
+                        )
                     );
             }
         );

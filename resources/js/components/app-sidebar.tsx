@@ -39,6 +39,7 @@ const roleNavigation: Record<UserRole, NavItem[]> = {
         { title: 'Workers', href: '/planner/workers', icon: Users },
         { title: 'Deployment', href: '/planner/deployment', icon: Truck },
         { title: 'Material Requisitions', href: '/planner/material-requisitions', icon: Package },
+        { title: 'Toolbox Talk', href: '/planner/toolbox-talk', icon: ClipboardList },
         { title: 'Service Reports', href: '/planner/service-reports', icon: FileText },
         { title: 'Site Acceptance', href: '/planner/site-acceptance', icon: ClipboardCheck },
         { title: 'Warehouse Inventory', href: '/warehouse-inventory', icon: Warehouse },
@@ -46,7 +47,6 @@ const roleNavigation: Record<UserRole, NavItem[]> = {
     foreman: [
         { title: 'Dashboard', href: '/foreman/dashboard', icon: LayoutGrid },
         { title: 'Assigned Projects', href: '/foreman/projects', icon: FolderKanban },
-        { title: 'QR Attendance', href: '/foreman/attendance', icon: QrCode },
         { title: 'Toolbox Talk', href: '/foreman/toolbox-talk', icon: ClipboardList },
         { title: 'Service Reports', href: '/foreman/service-reports', icon: FileText },
         { title: 'Weather Logs', href: '/foreman/weather-logs', icon: CloudSun },
@@ -123,7 +123,12 @@ export function AppSidebar() {
     const RoleIcon = roleIcons[role] ?? LayoutGrid;
     const collapsed = !isMobile && state === 'collapsed';
     const path = url.split('?')[0];
-    const isActive = (href: string) => path === href || path.startsWith(`${href}/`);
+    const isActive = (href: string) => {
+        if (href === '/planner/toolbox-talk' || href === '/foreman/toolbox-talk') {
+            return path === href || path.startsWith(`${href}/`) || path === '/toolbox-talk' || path.startsWith('/toolbox-talk/');
+        }
+        return path === href || path.startsWith(`${href}/`);
+    };
     const railClass = (active = false) => `flex size-10 shrink-0 items-center justify-center rounded-full transition-colors ${active ? 'bg-[#C81020] text-white' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground'}`;
 
     return (

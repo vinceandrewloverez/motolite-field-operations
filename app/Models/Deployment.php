@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -19,8 +19,12 @@ class Deployment extends Model
         'prepared_by',
         'deployment_date',
         'target_completion_date',
+        'working_dates',
         'call_time',
         'assembly_point',
+        'vehicle_type',
+        'vehicle_plate_number',
+        'driver_name',
         'tools_ready',
         'transport_ready',
         'site_access_confirmed',
@@ -32,6 +36,7 @@ class Deployment extends Model
         return [
             'deployment_date' => 'date:Y-m-d',
             'target_completion_date' => 'date:Y-m-d',
+            'working_dates' => 'array',
 
             'tools_ready' => 'boolean',
             'transport_ready' => 'boolean',
@@ -43,14 +48,18 @@ class Deployment extends Model
         ];
     }
 
+    // ==========================================
     // PROJECT
+    // ==========================================
 
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);
     }
 
+    // ==========================================
     // ASSIGNED FOREMAN
+    // ==========================================
 
     public function foreman(): BelongsTo
     {
@@ -60,7 +69,9 @@ class Deployment extends Model
         );
     }
 
+    // ==========================================
     // PROJECT PLANNER
+    // ==========================================
 
     public function preparer(): BelongsTo
     {
@@ -70,7 +81,9 @@ class Deployment extends Model
         );
     }
 
+    // ==========================================
     // WORKER ASSIGNMENTS
+    // ==========================================
 
     public function assignments(): HasMany
     {
@@ -93,7 +106,9 @@ class Deployment extends Model
             ->withTimestamps();
     }
 
+    // ==========================================
     // STATUS HELPERS
+    // ==========================================
 
     public function isDraft(): bool
     {
@@ -120,7 +135,125 @@ class Deployment extends Model
         return $this->status === 'cancelled';
     }
 
+    // ==========================================
+    // WORKING DATE HELPERS
+    // ==========================================
+
+    public function scheduledWorkingDates(): array
+    {
+        $dates = array_values(
+            array_unique(
+                array_filter(
+                    $this->working_dates ?? [],
+                    fn ($date) => is_string($date)
+                )
+            )
+        );
+
+        sort($dates);
+
+        return $dates;
+    }
+
+    public function hasConfiguredWorkingDates(): bool
+    {
+        return $this->working_dates !== null
+            && count($this->scheduledWorkingDates()) > 0;
+    }
+
+    public function workingDayCount(): int
+    {
+        return count(
+            $this->scheduledWorkingDates()
+        );
+    }
+
+    public function isWorkingDate(string $date): bool
+    {
+        return in_array(
+            $date,
+            $this->scheduledWorkingDates(),
+            true
+        );
+    }
+
+    public function hasValidWorkingDates(): bool
+    {
+        if (
+            ! $this->deployment_date ||
+            ! $this->target_completion_date ||
+            ! $this->hasConfiguredWorkingDates()
+        ) {
+            return false;
+        }
+
+        $start = $this->deployment_date->format('Y-m-d');
+        $end = $this->target_completion_date->format('Y-m-d');
+
+        foreach ($this->scheduledWorkingDates() as $date) {
+            if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+                return false;
+            }
+
+            [$year, $month, $day] = array_map(
+                'intval',
+                explode('-', $date)
+            );
+
+            if (! checkdate($month, $day, $year)) {
+                return false;
+            }
+
+            if ($date < $start || $date > $end) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public function hasConfirmedWorkingSchedule(): bool
+    {
+        return $this->confirmed_at !== null
+            && in_array(
+                $this->status,
+                ['ready', 'deployed', 'completed'],
+                true
+            )
+            && $this->hasValidWorkingDates();
+    }
+
+    public function requiresToolboxTalk(string $date): bool
+    {
+        return $this->hasConfirmedWorkingSchedule()
+            && $this->isWorkingDate($date);
+    }
+
+    // ==========================================
+    // TRANSPORTATION
+    // ==========================================
+
+    public function hasCompleteTransportDetails(): bool
+    {
+        if (! $this->transport_ready) {
+            return false;
+        }
+
+        if (! filled($this->vehicle_type)) {
+            return false;
+        }
+
+        if ($this->vehicle_type === 'not_required') {
+            return true;
+        }
+
+        return filled($this->vehicle_plate_number)
+            && filled($this->driver_name);
+    }
+
+    // ==========================================
     // PREPARATION READINESS
+    // ==========================================
 
     public function hasCompleteSchedule(): bool
     {
@@ -141,7 +274,7 @@ class Deployment extends Model
                 ->where('role', 'foreman')
                 ->exists()
             && $this->workers()->exists()
-            && !$this->workers()
+            && ! $this->workers()
                 ->where('workers.is_active', false)
                 ->exists();
     }
@@ -158,5 +291,16 @@ class Deployment extends Model
         return $this->hasCompleteSchedule()
             && $this->hasAssignedPersonnel()
             && $this->hasCompleteRequirements();
+    }
+
+    // ==========================================
+    // EXTENDED DEPLOYMENT READINESS
+    // ==========================================
+
+    public function isOperationallyReady(): bool
+    {
+        return $this->isPreparationComplete()
+            && $this->hasValidWorkingDates()
+            && $this->hasCompleteTransportDetails();
     }
 }

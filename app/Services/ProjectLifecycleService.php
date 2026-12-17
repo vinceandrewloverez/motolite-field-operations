@@ -4,9 +4,9 @@ namespace App\Services;
 
 use App\Enums\ProjectStage;
 use App\Enums\ProjectStatus;
-use App\Models\Project;
-use App\Models\MaterialRequisitionItem;
 use App\Models\MaterialAllocation;
+use App\Models\MaterialRequisitionItem;
+use App\Models\Project;
 
 class ProjectLifecycleService
 {
@@ -27,7 +27,7 @@ class ProjectLifecycleService
             fn ($r) => in_array($r->status, ['available', 'allocated'], true)
         );
 
-        if ($blocked && !$project->isOnHold()) {
+        if ($blocked && ! $project->isOnHold()) {
             $before = $project->status;
             $project->forceFill([
                 'status' => ProjectStatus::OnHold,
@@ -46,13 +46,13 @@ class ProjectLifecycleService
             $this->log($project, $actorId, ProjectStage::MaterialRequisition, ProjectStatus::OnHold, 'resumed', 'Warehouse material availability resolved.');
         }
 
-        if (!$advance || !$ready || $project->isOnHold() || !$requisitions->every(fn ($r) => $r->status === 'allocated')) {
+        if (! $advance || ! $ready || $project->isOnHold() || ! $requisitions->every(fn ($r) => $r->status === 'allocated')) {
             return;
         }
 
         // Every active BOM line must be covered by actual releases, not merely reservations.
         $bom = $project->bomItems()->active()->get();
-        if ($bom->isEmpty() || !$project->hasReadyBom()) {
+        if ($bom->isEmpty() || ! $project->hasReadyBom()) {
             return;
         }
         $items = MaterialRequisitionItem::query()

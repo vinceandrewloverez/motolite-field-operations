@@ -2,8 +2,8 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -106,13 +106,13 @@ return new class extends Migration
 
         // Prevent invalid transaction quantities.
 
-        DB::statement("
+        DB::statement('
             ALTER TABLE stock_movements
             ADD CONSTRAINT chk_stock_movement_quantity
             CHECK (quantity > 0)
-        ");
+        ');
 
-        DB::statement("
+        DB::statement('
             ALTER TABLE stock_movements
             ADD CONSTRAINT chk_stock_movement_balances
             CHECK (
@@ -123,7 +123,7 @@ return new class extends Migration
                 AND reserved_before <= on_hand_before
                 AND reserved_after <= on_hand_after
             )
-        ");
+        ');
     }
 
     public function down(): void

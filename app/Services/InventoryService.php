@@ -38,8 +38,7 @@ class InventoryService
                 )->exists()
             ) {
                 throw ValidationException::withMessages([
-                    'material_id' =>
-                        'An inventory record already exists.',
+                    'material_id' => 'An inventory record already exists.',
                 ]);
             }
 
@@ -61,11 +60,9 @@ class InventoryService
 
                 'reorder_level' => $reorderLevel,
 
-                'storage_location' =>
-                    $details['storage_location'] ?? null,
+                'storage_location' => $details['storage_location'] ?? null,
 
-                'remarks' =>
-                    $details['remarks'] ?? null,
+                'remarks' => $details['remarks'] ?? null,
 
                 'updated_by' => $actorId,
             ]);
@@ -132,8 +129,7 @@ class InventoryService
 
         if (trim($remarks) === '') {
             throw ValidationException::withMessages([
-                'remarks' =>
-                    'An adjustment reason is required.',
+                'remarks' => 'An adjustment reason is required.',
             ]);
         }
 
@@ -156,8 +152,7 @@ class InventoryService
                 ) < 0
             ) {
                 throw ValidationException::withMessages([
-                    'quantity' =>
-                        'Actual stock cannot be lower '
+                    'quantity' => 'Actual stock cannot be lower '
                         .'than reserved stock. Resolve '
                         .'existing reservations first.',
                 ]);
@@ -333,8 +328,7 @@ class InventoryService
             default:
 
                 throw ValidationException::withMessages([
-                    'movement_type' =>
-                        'Invalid stock movement type.',
+                    'movement_type' => 'Invalid stock movement type.',
                 ]);
         }
 
@@ -384,16 +378,13 @@ class InventoryService
         // ======================================
 
         $movement = StockMovement::create([
-            'movement_code' =>
-                'SM-' . Str::ulid(),
+            'movement_code' => 'SM-'.Str::ulid(),
 
             'inventory_id' => $inventory->id,
 
-            'material_requisition_id' =>
-                $requisitionId,
+            'material_requisition_id' => $requisitionId,
 
-            'material_requisition_item_id' =>
-                $requisitionItemId,
+            'material_requisition_item_id' => $requisitionItemId,
 
             'movement_type' => $type,
 
@@ -427,52 +418,52 @@ class InventoryService
     }
 
     public function recordAllocationMovement(
-    Inventory $inventory,
-    string $type,
-    string $quantity,
-    int $actorId,
-    int $requisitionId,
-    int $requisitionItemId,
-    string $reference,
-    ?string $remarks = null
-): StockMovement {
-    if (DB::transactionLevel() === 0) {
-        throw new \LogicException(
-            'Allocation movements require a database transaction.'
+        Inventory $inventory,
+        string $type,
+        string $quantity,
+        int $actorId,
+        int $requisitionId,
+        int $requisitionItemId,
+        string $reference,
+        ?string $remarks = null
+    ): StockMovement {
+        if (DB::transactionLevel() === 0) {
+            throw new \LogicException(
+                'Allocation movements require a database transaction.'
+            );
+        }
+
+        if (! in_array($type, [
+            'reservation',
+            'reservation_cancellation',
+            'material_release',
+        ], true)) {
+            throw ValidationException::withMessages([
+                'movement_type' => 'Invalid allocation movement.',
+            ]);
+        }
+
+        $inventory = Inventory::query()
+            ->lockForUpdate()
+            ->findOrFail($inventory->id);
+
+        if ($type === 'reservation') {
+            $this->ensureUsableMaterial(
+                $inventory->material()->firstOrFail()
+            );
+        }
+
+        return $this->applyMovement(
+            inventory: $inventory,
+            type: $type,
+            quantity: $quantity,
+            actorId: $actorId,
+            reference: $reference,
+            remarks: $remarks,
+            requisitionId: $requisitionId,
+            requisitionItemId: $requisitionItemId
         );
     }
-
-    if (!in_array($type, [
-        'reservation',
-        'reservation_cancellation',
-        'material_release',
-    ], true)) {
-        throw ValidationException::withMessages([
-            'movement_type' => 'Invalid allocation movement.',
-        ]);
-    }
-
-    $inventory = Inventory::query()
-        ->lockForUpdate()
-        ->findOrFail($inventory->id);
-
-    if ($type === 'reservation') {
-        $this->ensureUsableMaterial(
-            $inventory->material()->firstOrFail()
-        );
-    }
-
-    return $this->applyMovement(
-        inventory: $inventory,
-        type: $type,
-        quantity: $quantity,
-        actorId: $actorId,
-        reference: $reference,
-        remarks: $remarks,
-        requisitionId: $requisitionId,
-        requisitionItemId: $requisitionItemId
-    );
-}
 
     // ==========================================
     // MATERIAL ELIGIBILITY
@@ -482,12 +473,11 @@ class InventoryService
         Material $material
     ): void {
         if (
-            !$material->is_active ||
+            ! $material->is_active ||
             $material->requires_review
         ) {
             throw ValidationException::withMessages([
-                'material_id' =>
-                    'This material is inactive or '
+                'material_id' => 'This material is inactive or '
                     .'requires Material Master review.',
             ]);
         }
@@ -503,22 +493,19 @@ class InventoryService
     ): void {
         if (bccomp($onHand, '0', 4) < 0) {
             throw ValidationException::withMessages([
-                'quantity' =>
-                    'Insufficient physical stock.',
+                'quantity' => 'Insufficient physical stock.',
             ]);
         }
 
         if (bccomp($reserved, '0', 4) < 0) {
             throw ValidationException::withMessages([
-                'quantity' =>
-                    'Insufficient reserved stock.',
+                'quantity' => 'Insufficient reserved stock.',
             ]);
         }
 
         if (bccomp($reserved, $onHand, 4) > 0) {
             throw ValidationException::withMessages([
-                'quantity' =>
-                    'Insufficient available stock. '
+                'quantity' => 'Insufficient available stock. '
                     .'Reserved materials cannot be '
                     .'used for ordinary stock out.',
             ]);
@@ -532,8 +519,7 @@ class InventoryService
             ) > 0
         ) {
             throw ValidationException::withMessages([
-                'quantity' =>
-                    'Maximum inventory quantity exceeded.',
+                'quantity' => 'Maximum inventory quantity exceeded.',
             ]);
         }
     }
@@ -548,13 +534,12 @@ class InventoryService
     ): string {
         $quantity = trim($quantity);
 
-        if (!preg_match(
+        if (! preg_match(
             '/^\d{1,11}(?:\.\d{1,4})?$/',
             $quantity
         )) {
             throw ValidationException::withMessages([
-                'quantity' =>
-                    'Enter a valid quantity with '
+                'quantity' => 'Enter a valid quantity with '
                     .'up to four decimal places.',
             ]);
         }
@@ -566,15 +551,14 @@ class InventoryService
         );
 
         if (
-            !$allowZero &&
+            ! $allowZero &&
             bccomp($normalized, '0', 4) <= 0
         ) {
             throw ValidationException::withMessages([
-                'quantity' =>
-                    'Quantity must be greater than zero.',
+                'quantity' => 'Quantity must be greater than zero.',
             ]);
         }
 
         return $normalized;
     }
-} 
+}

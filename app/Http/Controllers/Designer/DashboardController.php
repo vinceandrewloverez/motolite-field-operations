@@ -43,35 +43,26 @@ class DashboardController extends Controller
                 return [
                     'id' => $project->id,
 
-                    'project_code' =>
-                        $project->project_code,
+                    'project_code' => $project->project_code,
 
-                    'project_name' =>
-                        $project->project_name,
+                    'project_name' => $project->project_name,
 
-                    'client' =>
-                        $project->client_name,
+                    'client' => $project->client_name,
 
-                    'client_name' =>
-                        $project->client_name,
+                    'client_name' => $project->client_name,
 
-                    'status' =>
-                        $project->status?->value,
+                    'status' => $project->status?->value,
 
-                    'current_stage' =>
-                        $project->current_stage?->value,
+                    'current_stage' => $project->current_stage?->value,
 
-                    'bom_uploaded' =>
-                        $bomUploaded,
+                    'bom_uploaded' => $bomUploaded,
 
-                    'plans_uploaded' =>
-                        $plansUploaded,
+                    'plans_uploaded' => $plansUploaded,
 
-                    'proposal_uploaded' =>
-                        $project->documents->contains(
-                            'document_type',
-                            'proposal'
-                        ),
+                    'proposal_uploaded' => $project->documents->contains(
+                        'document_type',
+                        'proposal'
+                    ),
                 ];
             });
 
@@ -105,20 +96,15 @@ class DashboardController extends Controller
 
             'uploadedPlans' => $uploadedPlans,
 
-            'pendingBoms' =>
-                $totalProjects - $uploadedBoms,
+            'pendingBoms' => $totalProjects - $uploadedBoms,
 
-            'pendingPlans' =>
-                $totalProjects - $uploadedPlans,
+            'pendingPlans' => $totalProjects - $uploadedPlans,
 
-            'completedDesigns' =>
-                $completedProjects,
+            'completedDesigns' => $completedProjects,
 
-            'pendingDocuments' =>
-                $totalProjects - $completedProjects,
+            'pendingDocuments' => $totalProjects - $completedProjects,
 
-            'completionRate' =>
-                $totalProjects > 0
+            'completionRate' => $totalProjects > 0
                     ? round(
                         ($completedProjects / $totalProjects) * 100
                     )
@@ -146,38 +132,27 @@ class DashboardController extends Controller
                 return [
                     'id' => $document->id,
 
-                    'project_id' =>
-                        $document->project_id,
+                    'project_id' => $document->project_id,
 
-                    'project_code' =>
-                        $document->project?->project_code,
+                    'project_code' => $document->project?->project_code,
 
-                    'project_name' =>
-                        $document->project?->project_name,
+                    'project_name' => $document->project?->project_name,
 
-                    'document_type' =>
-                        $document->document_type,
+                    'document_type' => $document->document_type,
 
-                    'title' =>
-                        $document->title,
+                    'title' => $document->title,
 
-                    'original_name' =>
-                        $document->original_name,
+                    'original_name' => $document->original_name,
 
-                    'revision' =>
-                        $document->revision,
+                    'revision' => $document->revision,
 
-                    'is_active' =>
-                        $document->isActive(),
+                    'is_active' => $document->isActive(),
 
-                    'document_status' =>
-                        $document->document_status,
+                    'document_status' => $document->document_status,
 
-                    'uploaded_by' =>
-                        $document->uploader?->name,
+                    'uploaded_by' => $document->uploader?->name,
 
-                    'created_at' =>
-                        $document->created_at?->toISOString(),
+                    'created_at' => $document->created_at?->toISOString(),
                 ];
             });
 

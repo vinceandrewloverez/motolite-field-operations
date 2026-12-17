@@ -100,8 +100,11 @@ function validQuantity(value: string, maximum: string) {
 }
 
 export default function CreateMaterialRequisition() {
-    const { project, materials = [] } =
-        usePage<PageProps>().props;
+    const props = usePage<PageProps>().props;
+    return <PageContainer><MaterialRequisitionForm {...props} /></PageContainer>;
+}
+
+export function MaterialRequisitionForm({ project, materials = [], embedded = false, onCancel, onSaved }: PageProps & { embedded?: boolean; onCancel?: () => void; onSaved?: () => void }) {
 
     const baseUrl =
         `/planner/projects/${project.id}/requisitions`;
@@ -268,21 +271,22 @@ export default function CreateMaterialRequisition() {
 
         form.post(baseUrl, {
             preserveScroll: true,
+            onSuccess: () => { if (embedded) { form.reset(); onSaved?.(); } },
         });
     }
 
     return (
         <>
-            <Head title="Create Material Requisition" />
+            {!embedded && <Head title="Create Material Requisition" />}
 
-            <PageContainer>
+            <div className="min-w-0 space-y-5">
 
-                <Button variant="ghost" size="sm" asChild>
+                {!embedded && <Button variant="ghost" size="sm" asChild>
                     <Link href={baseUrl}>
                         <ArrowLeft size={16}/>
                         Back to Requisitions
                     </Link>
-                </Button>
+                </Button>}
 
                 {/* PAGE HEADER */}
 
@@ -758,9 +762,10 @@ export default function CreateMaterialRequisition() {
                                 variant="outline"
                                 type="button"
                                 disabled={form.processing}
-                                asChild={!form.processing}
+                                asChild={!embedded && !form.processing}
+                                onClick={embedded ? onCancel : undefined}
                             >
-                                {form.processing
+                                {form.processing || embedded
                                     ? <span>Cancel</span>
                                     : <Link href={baseUrl}>Cancel</Link>}
                             </Button>
@@ -787,7 +792,7 @@ export default function CreateMaterialRequisition() {
 
                 </form>
 
-            </PageContainer>
+            </div>
         </>
     );
 }

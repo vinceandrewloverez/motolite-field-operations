@@ -2,11 +2,11 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Material extends Model
 {
@@ -85,7 +85,7 @@ class Material extends Model
     public function isUsable(): bool
     {
         return $this->is_active
-            && !$this->requires_review;
+            && ! $this->requires_review;
     }
 
     public function isVerified(): bool
@@ -137,9 +137,9 @@ class Material extends Model
 
     public function canDelete(): bool
     {
-        return !$this->hasInventoryRecord()
-            && !$this->hasRequisitionHistory()
-            && !$this->hasBomReferences();
+        return ! $this->hasInventoryRecord()
+            && ! $this->hasRequisitionHistory()
+            && ! $this->hasBomReferences();
     }
 
     public function deletionBlockers(): array
@@ -170,7 +170,7 @@ class Material extends Model
 
     public function getStatusLabelAttribute(): string
     {
-        if (!$this->is_active) {
+        if (! $this->is_active) {
             return 'Inactive';
         }
 

@@ -41,19 +41,15 @@ class PlansDrawingsController extends Controller
 
                     'project_id' => $document->project_id,
 
-                    'project_code' =>
-                        $document->project?->project_code,
+                    'project_code' => $document->project?->project_code,
 
-                    'project_name' =>
-                        $document->project?->project_name,
+                    'project_name' => $document->project?->project_name,
 
-                    'client_name' =>
-                        $document->project?->client_name,
+                    'client_name' => $document->project?->client_name,
 
                     'title' => $document->title,
 
-                    'original_name' =>
-                        $document->original_name,
+                    'original_name' => $document->original_name,
 
                     'file_type' => $fileType,
 
@@ -67,11 +63,9 @@ class PlansDrawingsController extends Controller
 
                     'remarks' => $document->remarks,
 
-                    'uploaded_by' =>
-                        $document->uploader?->name,
+                    'uploaded_by' => $document->uploader?->name,
 
-                    'created_at' =>
-                        $document->created_at?->toISOString(),
+                    'created_at' => $document->created_at?->toISOString(),
 
                     'can_preview' => in_array(
                         $fileType,

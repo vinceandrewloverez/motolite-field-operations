@@ -2,8 +2,8 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -59,29 +59,29 @@ return new class extends Migration
 
         // Prevent invalid stock balances.
 
-        DB::statement("
+        DB::statement('
             ALTER TABLE inventories
             ADD CONSTRAINT chk_inventory_on_hand
             CHECK (on_hand_quantity >= 0)
-        ");
+        ');
 
-        DB::statement("
+        DB::statement('
             ALTER TABLE inventories
             ADD CONSTRAINT chk_inventory_reserved
             CHECK (
                 reserved_quantity >= 0
                 AND reserved_quantity <= on_hand_quantity
             )
-        ");
+        ');
 
-        DB::statement("
+        DB::statement('
             ALTER TABLE inventories
             ADD CONSTRAINT chk_inventory_reorder
             CHECK (
                 reorder_level IS NULL
                 OR reorder_level >= 0
             )
-        ");
+        ');
     }
 
     public function down(): void

@@ -70,7 +70,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
                 $user->last_name = trim($user->last_name);
 
                 $user->name = trim(
-                    $user->first_name . ' ' . $user->last_name
+                    $user->first_name.' '.$user->last_name
                 );
             }
         });
@@ -88,9 +88,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'must_change_password' => 'boolean',
             'password_changed_at' => 'datetime',
 
-            /* @chisel-2fa */
             'two_factor_confirmed_at' => 'datetime',
-            /* @end-chisel-2fa */
 
             'role' => UserRole::class,
         ];

@@ -6,10 +6,10 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\User;
-use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
@@ -91,12 +91,12 @@ class UserController extends Controller
         ]);
 
         DB::transaction(function () use ($validated) {
-            $user = new User();
+            $user = new User;
 
             $user->first_name = trim($validated['first_name']);
             $user->last_name = trim($validated['last_name']);
 
-            $user->name = $user->first_name . ' ' . $user->last_name;
+            $user->name = $user->first_name.' '.$user->last_name;
 
             $user->username = $validated['username'];
             $user->email = $validated['email'];
@@ -186,7 +186,7 @@ class UserController extends Controller
 
             $firstName = trim($validated['first_name']);
             $lastName = trim($validated['last_name']);
-            $fullName = $firstName . ' ' . $lastName;
+            $fullName = $firstName.' '.$lastName;
 
             // Track name changes.
             if ($user->name !== $fullName) {
@@ -232,7 +232,7 @@ class UserController extends Controller
             $user->role = $newRole;
 
             // Reset temporary password only when requested.
-            if (!empty($validated['password'])) {
+            if (! empty($validated['password'])) {
                 $user->password = Hash::make(
                     $validated['password']
                 );
@@ -247,7 +247,7 @@ class UserController extends Controller
             $user->save();
 
             // Never include passwords in activity logs.
-            if (!empty($changes)) {
+            if (! empty($changes)) {
                 ActivityLog::record(
                     'update',
                     'User Management',

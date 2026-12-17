@@ -29,6 +29,7 @@ class ProjectController extends Controller
             'documents.bomItems' => fn ($q) => $q->orderBy('source_row')->orderBy('id'),
         ]);
         $project->loadCount('documents');
+
         return Inertia::render('designer/project-details', [
             'project' => $project,
             'options' => $this->options(),
